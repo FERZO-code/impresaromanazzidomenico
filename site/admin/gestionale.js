@@ -195,7 +195,7 @@
     if (!el) { main.innerHTML = '<div id="rd-dash" class="rd-dash"></div>'; el = $('#rd-dash'); }
     window.RDDashboard.mount(el, {
       dati: datiDashboard, vai: function (h) { location.hash = h; }, vista: route().id,
-      backgroundImage: '/assets/img/photos/posa-colla-01-lg.jpg', logo: '/assets/img/brand/logo-rd.png', workspaceName: 'Romanazzi',
+      backgroundImage: '/assets/img/photos/team-01-lg.jpg', logo: '/assets/img/brand/logo-rd.png', workspaceName: 'Romanazzi',
     });
     return true;
   }

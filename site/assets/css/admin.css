@@ -624,7 +624,7 @@ h2 { font-size: 1.6rem; }
 }
 .g-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(116deg, rgb(20 48 57 / 50%), transparent 45%, rgb(255 104 11 / 16%) 78%, transparent), linear-gradient(0deg, rgb(10 24 29 / 42%), transparent 60%),
-    url("/assets/img/photos/posa-colla-01-lg.jpg") center 55% / cover no-repeat; filter: saturate(.85); }
+    url("/assets/img/photos/team-01-lg.jpg") center 55% / cover no-repeat; filter: saturate(.85); }
 .g-body .a-bar { position: relative; z-index: 21; }
 /* titoli: niente maiuscolo condensato, come la dashboard */
 .g-body .g-head h1, .g-body .g-h2, .g-body .g-h3, .g-body .g-item-h b, .g-body .g-item--r b, .g-body .g-empty b, .g-body .g-grp-h .check b, .g-body .g-pop-t,
@@ -711,3 +711,7 @@ h2 { font-size: 1.6rem; }
   .g-body .g-box, .g-body .g-item, .g-body .g-kpi, .g-body .g-empty, .g-body .g-save, .g-body .g-seg { background: #f3f1ec; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 .g-body .btn--ghost-inv { background: rgb(255 255 255 / 8%); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%); }
+/* sfondo: foto dell'hero del sito, sfocata */
+.g-body::before { inset: -40px; filter: blur(16px) saturate(.9); }
+.g-body .gd-background { filter: blur(16px) saturate(.85) brightness(.82); transform: scale(1.08); }
+.g-body .gd-app[data-theme="dark"] .gd-background { filter: blur(16px) saturate(.75) brightness(.5); }
