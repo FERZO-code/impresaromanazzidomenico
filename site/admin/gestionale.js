@@ -1196,5 +1196,17 @@
     }, { passive: true });
   })();
 
-  carica().then(squadraIniziale).then(render).catch(function (e) { main.innerHTML = ''; errore(e.message); });
+  /* schermata di caricamento: resta almeno un attimo, poi sfuma */
+  var inizio = Date.now();
+  var frasi = ['Carico cantieri, rapportini e costi…', 'Calcolo ore, costi e margini…', 'Metto in ordine i grafici…'], fi = 0;
+  var giro = setInterval(function () { var el = $('#g-loader-s'); if (el) el.textContent = frasi[++fi % frasi.length]; }, 1100);
+  function fineCaricamento() {
+    clearInterval(giro);
+    setTimeout(function () {
+      document.body.classList.remove('g-loading');
+      var l = $('#g-loader'); if (l) { l.classList.add('is-out'); setTimeout(function () { l.remove(); }, 450); }
+    }, Math.max(0, 700 - (Date.now() - inizio)));
+  }
+  carica().then(squadraIniziale).then(render).then(fineCaricamento)
+    .catch(function (e) { fineCaricamento(); main.innerHTML = ''; errore(e.message); });
 })();
