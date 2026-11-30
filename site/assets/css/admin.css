@@ -804,3 +804,10 @@ h2 { font-size: 1.6rem; }
 .l-body { padding-left: 0 !important; }
 .l-body .a-bar { display: none; }
 .l-body .login { min-height: 100svh; }
+/* home: su telefono "Esci" va in fondo alla pagina */
+.h-esci-fondo { display: none; }
+@media (max-width: 639.98px) {
+  .h-esci-top { display: none; }
+  .h-esci-fondo { display: block; margin-top: 18px; }
+  .h-esci-fondo .h-esci { width: 100%; min-height: 50px; font-size: .95rem; }
+}

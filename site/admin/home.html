@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#143039">
-<link rel="stylesheet" href="/assets/css/admin.css?v=38">
+<link rel="stylesheet" href="/assets/css/admin.css?v=39">
 <link rel="stylesheet" href="/admin/dash/rd-dashboard.css?v=3">
 </head>
 <body class="g-body h-body">
@@ -19,7 +19,7 @@
   <header class="h-top">
     <img src="/assets/img/brand/logo-rd.png" alt="" width="56" height="56">
     <div><p class="h-k" id="h-saluto">Bentornato</p><h1>Dove vuoi andare?</h1></div>
-    <form method="post" action="/api/logout"><button class="h-esci" type="submit">Esci</button></form>
+    <form class="h-esci-top" method="post" action="/api/logout"><button class="h-esci" type="submit">Esci</button></form>
   </header>
 
   <a class="h-card h-card--main" href="/admin/cantieri.html#dashboard">
@@ -47,6 +47,7 @@
       <span class="h-txt"><b>Clienti</b><small>Rubrica con contatti e dati</small></span>
     </a>
   </div>
+  <form class="h-esci-fondo" method="post" action="/api/logout"><button class="h-esci" type="submit">Esci dall'area riservata</button></form>
 </main>
 <script>
   (function () {
