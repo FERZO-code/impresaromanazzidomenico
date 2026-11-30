@@ -811,3 +811,21 @@ h2 { font-size: 1.6rem; }
   .h-esci-fondo { display: block; margin-top: 18px; }
   .h-esci-fondo .h-esci { width: 100%; min-height: 50px; font-size: .95rem; }
 }
+
+/* ---------- sezione Costi ---------- */
+@media (max-width: 899.98px) { .g-tabs { grid-template-columns: repeat(6, 1fr); } .g-tabs a { font-size: .6rem; padding-inline: 0; } }
+.g-filtri { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.g-body .g-filtri .field > span { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 40%); }
+.g-imp-c { flex: none; font-style: normal; font-weight: 820; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.g-costo-m { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.g-doc { font-style: normal; font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgb(20 48 57 / 9%); }
+.g-doc--no { color: #b94400; background: rgb(255 104 11 / 12%); }
+.g-allegati { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.g-allegati:empty { display: none; }
+.g-allegati li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 8px; align-items: center; padding: 6px 6px 6px 12px; border-radius: 12px; background: rgb(20 48 57 / 6%); }
+.g-allegati li.is-new { background: rgb(255 104 11 / 10%); }
+.g-allegati a, .g-allegati span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--ink); }
+.g-allegati small { color: var(--ash); font-size: .75rem; white-space: nowrap; }
+.g-allegati .del { width: 40px; height: 40px; }
+.g-file { position: relative; justify-self: start; cursor: pointer; }
+.g-file:focus-within { outline: 3px solid var(--flare); outline-offset: 2px; }

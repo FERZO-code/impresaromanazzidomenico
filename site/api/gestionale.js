@@ -15,6 +15,8 @@ const lista = (v, max, fn) => (Array.isArray(v) ? v.slice(0, max).map(fn).filter
 const uno = (v, ammessi) => (ammessi.includes(v) ? v : ammessi[0]);
 
 const SPESE = ["materiale", "trasporto", "noli", "subappalto", "smaltimento", "vitto", "altro"];
+const CATEGORIE_COSTO = ["materiale", "trasporto", "noli", "subappalto", "smaltimento", "vitto", "cassa_edile", "contributi", "assicurazioni",
+  "carburante", "attrezzature", "utenze", "consulenze", "tasse", "altro"];
 const STATI_CANTIERE = ["attivo", "sospeso", "chiuso"];
 
 const PULISCI = {
@@ -36,6 +38,11 @@ const PULISCI = {
     spese: lista(r.spese, 60, (s) => (s && num(s.importo) ? { categoria: uno(s.categoria, SPESE), descrizione: str(s.descrizione, 200), importo: num(s.importo) } : null)),
     note: str(r.note, 3000),
   }),
+  costo: (r) => ({
+    data: data(r.data) || new Date().toISOString().slice(0, 10), cantiere_id: rif(r.cantiere_id), categoria: uno(r.categoria, CATEGORIE_COSTO),
+    descrizione: str(r.descrizione, 300), fornitore: str(r.fornitore, 160), importo: num(r.importo), pagato: r.pagato !== false, note: str(r.note, 2000),
+    allegati: lista(r.allegati, 20, (a) => (a && rif(a.id) ? { id: a.id, nome: str(a.nome, 160), tipo: str(a.tipo, 80), dimensione: Number(a.dimensione) || 0 } : null)),
+  }),
   consuntivo: (r) => ({
     numero: str(r.numero, 30), data: data(r.data) || new Date().toISOString().slice(0, 10), cantiere_id: rif(r.cantiere_id),
     titolo: str(r.titolo, 200), stato: uno(r.stato, ["bozza", "definitivo"]),
@@ -53,6 +60,7 @@ function pulisci(r) {
   const out = { id: id(r.id), tipo: r.tipo, ...fn(r), aggiornato: new Date().toISOString() };
   if (r.tipo === "operaio" && !out.nome) return null;
   if (r.tipo === "cantiere" && !out.nome) return null;
+  if (r.tipo === "costo" && (!out.descrizione || !out.importo)) return null;
   if ((r.tipo === "rapportino" || r.tipo === "consuntivo") && !out.cantiere_id) return null;
   return out;
 }
@@ -61,7 +69,7 @@ export async function GET(request) {
   return (await guard(request)) || risposta(async () => {
     const tutti = await listaGestione();
     const per = (t) => tutti.filter((r) => r.tipo === t);
-    return Response.json({ operai: per("operaio"), cantieri: per("cantiere"), rapportini: per("rapportino"), consuntivi: per("consuntivo") });
+    return Response.json({ operai: per("operaio"), cantieri: per("cantiere"), rapportini: per("rapportino"), consuntivi: per("consuntivo"), costi: per("costo") });
   });
 }
 
@@ -72,7 +80,7 @@ export async function POST(request) {
   if (!b) return Response.json({ errore: "Dati non leggibili." }, { status: 400 });
   const grezzi = Array.isArray(b.salva) ? b.salva.slice(0, 500) : [];
   const salva = grezzi.map(pulisci);
-  if (salva.some((r) => !r)) return Response.json({ errore: "Dati incompleti: controlla nome, cantiere e data." }, { status: 400 });
+  if (salva.some((r) => !r)) return Response.json({ errore: "Dati incompleti: controlla nome, cantiere, data, descrizione e importo." }, { status: 400 });
   const elimina = (Array.isArray(b.elimina) ? b.elimina : []).filter(idValido).slice(0, 500);
   return risposta(async () => {
     await salvaGestione(salva);

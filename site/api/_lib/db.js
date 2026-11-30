@@ -38,6 +38,9 @@ async function db() {
         id text PRIMARY KEY, tipo text NOT NULL, cantiere_id text, data text, dati jsonb NOT NULL,
         aggiornato timestamptz NOT NULL DEFAULT now())`;
       await sql`CREATE INDEX IF NOT EXISTS gestione_tipo ON gestione (tipo)`;
+      await sql`CREATE TABLE IF NOT EXISTS allegati (
+        id text PRIMARY KEY, costo_id text NOT NULL, nome text NOT NULL, tipo text NOT NULL, dimensione integer NOT NULL,
+        dati text NOT NULL, creato timestamptz NOT NULL DEFAULT now())`;
     })().catch((e) => { pronto = null; throw e; });
   }
   await pronto;
@@ -45,7 +48,7 @@ async function db() {
 }
 
 /* ---------- memoria (solo prove locali) ---------- */
-const MEM = { clienti: new Map(), documenti: new Map(), richieste: new Map(), gestione: new Map() };
+const MEM = { clienti: new Map(), documenti: new Map(), richieste: new Map(), gestione: new Map(), allegati: new Map() };
 const mem = () => process.env.RD_DB_MEMORY && !URL_DB();
 
 /* ---------- clienti ---------- */
@@ -148,8 +151,27 @@ export async function salvaGestione(lista) {
   if (q.length) await s.transaction(q);
 }
 export async function eliminaGestione(ids) {
-  if (mem()) { ids.forEach((id) => MEM.gestione.delete(id)); return; }
+  if (mem()) { ids.forEach((id) => MEM.gestione.delete(id)); [...MEM.allegati.values()].forEach((a) => { if (ids.includes(a.costo_id)) MEM.allegati.delete(a.id); }); return; }
   if (!ids.length) return;
   const s = await db();
-  await s`DELETE FROM gestione WHERE id = ANY(${ids})`;
+  await s.transaction([s`DELETE FROM gestione WHERE id = ANY(${ids})`, s`DELETE FROM allegati WHERE costo_id = ANY(${ids})`]);
+}
+
+/* ---------- allegati dei costi (file in base64: pochi MB, solo per l'area riservata) ---------- */
+export async function salvaAllegato(a) {
+  if (mem()) { MEM.allegati.set(a.id, a); return; }
+  const s = await db();
+  await s`INSERT INTO allegati (id, costo_id, nome, tipo, dimensione, dati) VALUES (${a.id}, ${a.costo_id}, ${a.nome}, ${a.tipo}, ${a.dimensione}, ${a.dati})`;
+}
+export async function leggiAllegato(id) {
+  if (mem()) return MEM.allegati.get(id) || null;
+  const s = await db();
+  const r = await s`SELECT id, costo_id, nome, tipo, dimensione, dati FROM allegati WHERE id = ${id}`;
+  return r[0] || null;
+}
+export async function eliminaAllegato(id) {
+  if (mem()) return MEM.allegati.delete(id);
+  const s = await db();
+  const r = await s`DELETE FROM allegati WHERE id = ${id} RETURNING id`;
+  return r.length > 0;
 }

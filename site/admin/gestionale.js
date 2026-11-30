@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var main = $('#g-main');
-  var G = { operai: [], cantieri: [], rapportini: [], consuntivi: [] };
+  var G = { operai: [], cantieri: [], rapportini: [], consuntivi: [], costi: [] };
   var clienti = [], preventivi = [];
 
   /* ---------- formati ---------- */
@@ -22,7 +22,11 @@
   var UNITA = [['mq', 'm²'], ['ml', 'ml'], ['mc', 'm³'], ['pz', 'pz'], ['cad', 'cad'], ['h', 'ore'], ['kg', 'kg'], ['a corpo', 'a corpo']];
   var umLabel = function (u) { var x = UNITA.filter(function (a) { return a[0] === u; })[0]; return x ? x[1] : (u || ''); };
   var SPESE = [['materiale', 'Materiale'], ['trasporto', 'Trasporto'], ['noli', 'Noli / attrezzature'], ['subappalto', 'Subappalto'], ['smaltimento', 'Smaltimento'], ['vitto', 'Vitto / trasferta'], ['altro', 'Altro']];
-  var speseLabel = function (k) { var x = SPESE.filter(function (a) { return a[0] === k; })[0]; return x ? x[1] : k; };
+  /* categorie dei costi (sezione Costi): comprendono anche quelle generali dell'impresa */
+  var CATEGORIE = [['materiale', 'Materiale'], ['trasporto', 'Trasporto'], ['noli', 'Noli / attrezzature'], ['subappalto', 'Subappalto'], ['smaltimento', 'Smaltimento'],
+    ['vitto', 'Vitto / trasferta'], ['cassa_edile', 'Cassa edile'], ['contributi', 'Contributi / INPS / INAIL'], ['assicurazioni', 'Assicurazioni'], ['carburante', 'Carburante'],
+    ['attrezzature', 'Attrezzature / acquisti'], ['utenze', 'Utenze / affitti'], ['consulenze', 'Commercialista / consulenze'], ['tasse', 'Tasse / F24'], ['altro', 'Altro']];
+  var speseLabel = function (k) { var x = CATEGORIE.filter(function (a) { return a[0] === k; })[0]; return x ? x[1] : k; };
   var STATI = { attivo: 'Attivo', sospeso: 'Sospeso', chiuso: 'Chiuso' };
 
   /* ---------- dati ---------- */
@@ -35,11 +39,11 @@
   function salva(records, elimina) {
     return window.Api('POST', '/api/gestionale', { salva: records || [], elimina: elimina || [] }).then(function (j) {
       j.salvati.forEach(function (r) {
-        var k = { operaio: 'operai', cantiere: 'cantieri', rapportino: 'rapportini', consuntivo: 'consuntivi' }[r.tipo];
+        var k = { operaio: 'operai', cantiere: 'cantieri', rapportino: 'rapportini', consuntivo: 'consuntivi', costo: 'costi' }[r.tipo];
         var l = G[k], i = l.findIndex(function (x) { return x.id === r.id; });
         if (i > -1) l[i] = r; else l.push(r);
       });
-      (j.eliminati || []).forEach(function (id) { ['operai', 'cantieri', 'rapportini', 'consuntivi'].forEach(function (k) { G[k] = G[k].filter(function (x) { return x.id !== id; }); }); });
+      (j.eliminati || []).forEach(function (id) { ['operai', 'cantieri', 'rapportini', 'consuntivi', 'costi'].forEach(function (k) { G[k] = G[k].filter(function (x) { return x.id !== id; }); }); });
       return j;
     });
   }
@@ -49,7 +53,7 @@
       window.Rubrica.lista().catch(function () { return []; }),
       window.Api('GET', '/api/documenti').catch(function () { return { documenti: [] }; }),
     ]).then(function (r) {
-      G = r[0]; clienti = r[1];
+      G = r[0]; G.costi = G.costi || []; clienti = r[1];
       preventivi = (r[2].documenti || []).filter(function (d) { return d.tipo === 'preventivo'; });
     });
   }
@@ -76,6 +80,13 @@
       r.lavori.forEach(function (l) { if (l.consuntivo_id) R.consuntivati++; else R.daConsuntivare++; });
     });
     G.consuntivi.forEach(function (c) { if (filtro(c)) R.consuntivato += totConsuntivo(c); });
+    /* costi registrati nella sezione Costi: con cantiere entrano nel cantiere, senza sono costi generali */
+    R.generali = 0;
+    G.costi.forEach(function (c) {
+      if (!filtro(c)) return;
+      R.spese += c.importo; R.perCat[c.categoria] = (R.perCat[c.categoria] || 0) + c.importo;
+      if (!c.cantiere_id) R.generali += c.importo;
+    });
     R.costo = R.manodopera + R.spese;
     return R;
   }
@@ -162,6 +173,7 @@
       r.spese.forEach(function (s2) { x.s += s2.importo; });
     });
     G.consuntivi.forEach(function (c) { if (nelPeriodo(c.data, p)) bucket(c.data).c += totConsuntivo(c); });
+    G.costi.forEach(function (c) { if (nelPeriodo(c.data, p)) bucket(c.data).s += c.importo; });
     var keys = Object.keys(b).sort();
     var lab = function (key) { return perMese ? new Date(key + '-15').toLocaleDateString('it-IT', { month: 'short', year: '2-digit' }) : new Date(key + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
     var chiusi = G.cantieri.filter(function (c) { return c.stato === 'chiuso'; });
@@ -385,6 +397,10 @@
       var squadra = G.operai.filter(function (o) { return o.cantiere_id === id && o.attivo; });
       h += '<section class="g-box"><h2 class="g-h3">Squadra assegnata</h2>' + (squadra.length ? '<ul class="g-chips-ro">' + squadra.map(function (o) { return '<li>' + esc(o.nome) + '</li>'; }).join('') + '</ul>' : '<p class="muted">Nessun operaio assegnato. Assegnali dalla sezione <a href="#operai">Operai</a>.</p>') + '</section>';
       h += '</div>';
+      var cc = G.costi.filter(function (k) { return k.cantiere_id === id; }).sort(function (a, b) { return b.data.localeCompare(a.data); });
+      h += '<div class="g-sec" style="margin-top:20px"><h2 class="g-h2" style="margin:0">Costi del cantiere</h2><button class="btn g-add" type="button" data-act="nuovo-costo" data-c="' + esc(id) + '">+ Costo</button></div>';
+      h += cc.length ? '<ul class="g-list g-costi">' + cc.slice(0, 8).map(rigaCosto).join('') + '</ul>' + (cc.length > 8 ? '<a class="g-link" href="#costi">Tutti i ' + cc.length + ' costi →</a>' : '')
+        : '<p class="muted g-sub">Nessun costo extra: fatture e spese registrate nella sezione Costi compariranno qui.</p>';
       if (c.note) h += '<section class="g-box"><h2 class="g-h3">Note</h2><p class="g-pre">' + esc(c.note) + '</p></section>';
     } else if (sezione === 'rapportini') {
       h += rap.length ? '<ul class="g-list">' + rap.map(rigaRapportino).join('') + '</ul>' : vuoto('Nessun rapportino', 'Il primo rapportino registra ore, lavori e spese della giornata.', '<a class="btn btn--flare" href="#rapportino?c=' + esc(id) + '">+ Rapportino</a>');
@@ -764,6 +780,131 @@
   }
   var rimossiOrigini = [];
 
+
+  /* ================= COSTI =================
+     Spese dell'impresa con documenti allegati (fatture, cassa edile, F24…).
+     Un costo può essere legato a un cantiere oppure no (costo generale). */
+  var filtroCosti = 'tutti', cantiereCosti = '', meseCosti = oggi().slice(0, 7);
+  var mesiCosti = function () {
+    var m = {}; m[oggi().slice(0, 7)] = 1; G.costi.forEach(function (c) { m[c.data.slice(0, 7)] = 1; });
+    return Object.keys(m).sort().reverse();
+  };
+  var nomeMese = function (k) { return new Date(k + '-15').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }); };
+  var kb = function (n) { return n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
+  function vistaCosti() {
+    var l = G.costi.filter(function (c) {
+      if (meseCosti !== 'tutti' && c.data.slice(0, 7) !== meseCosti) return false;
+      if (filtroCosti === 'generali' && c.cantiere_id) return false;
+      if (filtroCosti === 'cantiere' && !c.cantiere_id) return false;
+      if (cantiereCosti && c.cantiere_id !== cantiereCosti) return false;
+      return true;
+    }).sort(function (a, b) { return b.data.localeCompare(a.data) || (b.aggiornato || '').localeCompare(a.aggiornato || ''); });
+    var tot = l.reduce(function (s, c) { return s + c.importo; }, 0);
+    var gen = l.filter(function (c) { return !c.cantiere_id; }).reduce(function (s, c) { return s + c.importo; }, 0);
+    var doc = l.reduce(function (s, c) { return s + c.allegati.length; }, 0), senzaDoc = l.filter(function (c) { return !c.allegati.length; }).length;
+    var h = testa('Spese dell\'impresa', 'Costi.', '<button class="btn btn--flare" type="button" data-act="nuovo-costo">+ Nuovo</button>');
+    h += '<div class="g-seg" role="group" aria-label="Tipo di costo">' + [['tutti', 'Tutti'], ['generali', 'Generali'], ['cantiere', 'Sui cantieri']].map(function (x) {
+      return '<button type="button" data-fk="' + x[0] + '" aria-pressed="' + (x[0] === filtroCosti) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    h += '<div class="g-filtri"><label class="field"><span>Mese</span><select id="costi-mese">' + opzioni([['tutti', 'Tutti i mesi']].concat(mesiCosti().map(function (k) { return [k, nomeMese(k)]; })), meseCosti) + '</select></label>' +
+      '<label class="field"><span>Cantiere</span><select id="costi-cant">' + opzioni(G.cantieri.map(function (c) { return [c.id, c.nome]; }), cantiereCosti, 'Tutti') + '</select></label></div>';
+    h += '<div class="g-kpis">' +
+      kpi(eur(tot), 'Totale', 'Somma dei costi mostrati qui sotto.', esc(l.length + (l.length === 1 ? ' costo' : ' costi'))) +
+      kpi(eur(gen), 'Costi generali', 'Costi non legati a un cantiere: cassa edile, contributi, assicurazioni, utenze, commercialista…') +
+      kpi(eur(tot - gen), 'Sui cantieri', 'Costi attribuiti a un cantiere: entrano nei suoi costi e nel suo margine.') +
+      kpi(String(doc), 'Documenti allegati', 'Fatture, ricevute e moduli caricati con i costi.', senzaDoc ? esc(senzaDoc + ' costi senza documento') : '', senzaDoc ? 'warn' : 'ok') + '</div>';
+    h += l.length ? '<ul class="g-list g-costi">' + l.map(rigaCosto).join('') + '</ul>'
+      : vuoto('Nessun costo qui', 'Registra le spese dell\'impresa: anche quelle senza cantiere, come cassa edile o assicurazioni. Puoi allegare la fattura o il documento.', '<button class="btn btn--flare" type="button" data-act="nuovo-costo">+ Nuovo costo</button>');
+    main.innerHTML = h;
+  }
+  function rigaCosto(c) {
+    return '<li><button type="button" class="g-item" data-act="modifica-costo" data-id="' + esc(c.id) + '">' +
+      '<span class="g-item-h"><b>' + esc(c.descrizione) + '</b><em class="g-imp-c">' + esc(eur(c.importo)) + '</em></span>' +
+      '<span class="g-item-s">' + esc(gg(c.data) + ' · ' + speseLabel(c.categoria) + (c.fornitore ? ' · ' + c.fornitore : '')) + '</span>' +
+      '<span class="g-costo-m"><em class="g-st ' + (c.cantiere_id ? '' : 'g-st--chiuso') + '">' + esc(c.cantiere_id ? nomeCantiere(c.cantiere_id) : 'Costo generale') + '</em>' +
+      (c.pagato ? '' : '<em class="g-st g-st--sospeso">Da pagare</em>') +
+      (c.allegati.length ? '<em class="g-doc">📎 ' + c.allegati.length + (c.allegati.length === 1 ? ' documento' : ' documenti') + '</em>' : '<em class="g-doc g-doc--no">Nessun documento</em>') + '</span></button></li>';
+  }
+  /* foto grandi: ridotte nel browser prima di caricarle */
+  function leggiFile(f) {
+    return new Promise(function (ok, ko) {
+      var r = new FileReader();
+      r.onerror = function () { ko(new Error('Impossibile leggere ' + f.name)); };
+      r.onload = function () {
+        var url = r.result;
+        if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 900000) return ok({ nome: f.name, tipo: f.type, dati: url });
+        var img = new Image();
+        img.onload = function () {
+          var k = Math.min(1, 2000 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          ok({ nome: f.name.replace(/\.\w+$/, '') + '.jpg', tipo: 'image/jpeg', dati: cv.toDataURL('image/jpeg', .82) });
+        };
+        img.onerror = function () { ok({ nome: f.name, tipo: f.type, dati: url }); };
+        img.src = url;
+      };
+      r.readAsDataURL(f);
+    });
+  }
+  function modificaCosto(id, cid) {
+    var c = id ? JSON.parse(JSON.stringify(byId(G.costi, id))) : { data: oggi(), categoria: cid ? 'materiale' : 'cassa_edile', cantiere_id: cid || '', pagato: true, allegati: [] };
+    var rimossi = [];
+    var corpo = '<div class="grid grid-2">' + campo('Importo € *', inp('importo', decimale(c.importo), 'inputmode="decimal" required placeholder="0,00"')) + campo('Data', inp('data', c.data, 'type="date"')) + '</div>' +
+      campo('Descrizione *', inp('descrizione', c.descrizione, 'required placeholder="Es. Cassa edile novembre, fattura colla…"')) +
+      '<div class="grid grid-2">' + campo('Categoria', '<select name="categoria">' + opzioni(CATEGORIE, c.categoria) + '</select>') + campo('Fornitore / ente', inp('fornitore', c.fornitore, 'placeholder="Es. Cassa Edile Bari"')) + '</div>' +
+      campo('Cantiere', '<select name="cantiere_id">' + opzioni(G.cantieri.slice().sort(function (a, b) { return a.nome.localeCompare(b.nome, 'it'); }).map(function (x) { return [x.id, x.nome + (x.stato === 'chiuso' ? ' (chiuso)' : '')]; }), c.cantiere_id || '', '— Nessuno: costo generale —') + '</select>') +
+      '<label class="check"><input type="checkbox" name="pagato"' + (c.pagato !== false ? ' checked' : '') + '> Già pagato</label>' +
+      '<div class="field"><span>Documenti (PDF o foto, max 3 MB l\'uno)</span><ul class="g-allegati" id="g-alleg"></ul>' +
+      '<label class="btn g-add g-file">📎 Allega documenti<input type="file" name="file" accept="application/pdf,image/*" multiple class="visually-hidden"></label><small class="muted" id="g-file-info"></small></div>' +
+      campo('Note', '<textarea name="note">' + esc(c.note || '') + '</textarea>');
+    var nuovi = [];
+    dialogo(id ? 'Modifica costo' : 'Nuovo costo', corpo, function (f) {
+      var v = function (k) { return f.elements[k].value.trim(); };
+      var importo = parseNum(v('importo'));
+      if (!importo) throw new Error('Scrivi l\'importo, per esempio 350,00.');
+      if (!v('descrizione')) throw new Error('Scrivi una descrizione del costo.');
+      var rec = Object.assign({}, c, { tipo: 'costo', importo: importo, data: v('data') || oggi(), descrizione: v('descrizione'), categoria: v('categoria'), fornitore: v('fornitore'),
+        cantiere_id: v('cantiere_id'), pagato: f.elements.pagato.checked, note: v('note') });
+      rec.allegati = c.allegati.filter(function (a) { return rimossi.indexOf(a.id) < 0; });
+      if (!rec.id) rec.id = uid();
+      $('#g-file-info').textContent = nuovi.length ? 'Caricamento dei documenti…' : '';
+      /* prima i file (servono gli id), poi il costo con l'elenco aggiornato */
+      return nuovi.reduce(function (p, n) {
+        return p.then(function () { return window.Api('POST', '/api/allegati', { costo_id: rec.id, nome: n.nome, tipo: n.tipo, dati: n.dati }).then(function (j) { rec.allegati.push(j.allegato); }); });
+      }, Promise.resolve())
+        .then(function () { return Promise.all(rimossi.map(function (aid) { return window.Api('DELETE', '/api/allegati?id=' + encodeURIComponent(aid)); })); })
+        .then(function () { return salva([rec]); })
+        .then(function () { toast('Costo salvato ✓'); });
+    }, id ? function () {
+      if (!confirm('Eliminare il costo "' + c.descrizione + '"' + (c.allegati.length ? ' e i suoi documenti' : '') + '?')) return false;
+      return salva([], [id]).then(function () { toast('Costo eliminato'); });
+    } : null);
+    var f = $('#g-dlg-f'), ul = $('#g-alleg');
+    function elencoAllegati() {
+      var vis = c.allegati.filter(function (a) { return rimossi.indexOf(a.id) < 0; });
+      ul.innerHTML = vis.map(function (a) {
+        return '<li><a href="/api/allegati?id=' + esc(a.id) + '" target="_blank" rel="noopener">' + (a.tipo === 'application/pdf' ? '📄 ' : '🖼️ ') + esc(a.nome) + '</a><small>' + esc(kb(a.dimensione)) + '</small>' +
+          '<button type="button" class="del" data-rimuovi="' + esc(a.id) + '" aria-label="Togli ' + esc(a.nome) + '">×</button></li>'; }).join('') +
+        nuovi.map(function (n, i) { return '<li class="is-new"><span>' + (n.tipo === 'application/pdf' ? '📄 ' : '🖼️ ') + esc(n.nome) + '</span><small>da caricare · ' + esc(kb(n.dati.length * .75)) + '</small>' +
+          '<button type="button" class="del" data-togli="' + i + '" aria-label="Togli ' + esc(n.nome) + '">×</button></li>'; }).join('');
+    }
+    elencoAllegati();
+    ul.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.rimuovi) rimossi.push(b.dataset.rimuovi);
+      if (b.dataset.togli != null) nuovi.splice(+b.dataset.togli, 1);
+      elencoAllegati();
+    });
+    f.elements.file.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(this.files), info = $('#g-file-info'); this.value = '';
+      Promise.all(files.map(leggiFile)).then(function (l) {
+        var grandi = l.filter(function (n) { return n.dati.length * .75 > 3 * 1048576; });
+        l.filter(function (n) { return grandi.indexOf(n) < 0; }).forEach(function (n) { nuovi.push(n); });
+        info.textContent = grandi.length ? grandi.map(function (n) { return n.nome; }).join(', ') + ': troppo grande (max 3 MB).' : '';
+        elencoAllegati();
+      }).catch(function (e) { info.textContent = e.message; });
+    });
+  }
+
   /* ================= OPERAI ================= */
   function vistaOperai() {
     var h = testa('Squadra', 'Operai.', '<button class="btn btn--flare" type="button" data-act="nuovo-operaio">+ Nuovo</button>');
@@ -813,10 +954,10 @@
   function render() {
     errore();
     var r = route();
-    var tab = { dashboard: 'dashboard', cantieri: 'cantieri', cantiere: 'cantieri', rapportino: 'rapportino', lavori: 'lavori', consuntivo: 'lavori', operai: 'operai' }[r.v] || 'dashboard';
+    var tab = { dashboard: 'dashboard', cantieri: 'cantieri', cantiere: 'cantieri', rapportino: 'rapportino', lavori: 'lavori', consuntivo: 'lavori', operai: 'operai', costi: 'costi' }[r.v] || 'dashboard';
     $$('.g-tabs a').forEach(function (a) { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.body.classList.toggle('g-has-save', r.v === 'rapportino' || r.v === 'consuntivo');
-    var isDash = !{ cantieri: 1, cantiere: 1, rapportino: 1, lavori: 1, consuntivo: 1, operai: 1 }[r.v];
+    var isDash = !{ cantieri: 1, cantiere: 1, rapportino: 1, lavori: 1, consuntivo: 1, operai: 1, costi: 1 }[r.v];
     document.body.classList.toggle('g-dash', isDash && !!window.RDDashboard);
     if (!isDash && window.RDDashboard && $('#rd-dash')) window.RDDashboard.unmount();
     if (r.v === 'cantiere' && r.id === 'nuovo') { history.replaceState(null, '', '#cantieri'); vistaCantieri(); modificaCantiere(null); return; }
@@ -826,6 +967,7 @@
     else if (r.v === 'lavori') { vistaLavori(r.id); if (r.id) caricaVociPreventivo(r.id); }
     else if (r.v === 'consuntivo') vistaConsuntivo(r.id);
     else if (r.v === 'operai') vistaOperai();
+    else if (r.v === 'costi') { vistaCosti(); if (r.id === 'nuovo') { history.replaceState(null, '', '#costi'); modificaCosto(null, r.qs.get('c')); } }
     else if (!vistaDashboardReact()) vistaDashboard();
   }
   var ultimaVista = '';
@@ -845,6 +987,9 @@
     if (t.dataset.fl) { filtroLavori = t.dataset.fl; vistaLavori(route().id); return; }
     if (act === 'modifica-cantiere') return modificaCantiere(t.dataset.id);
     if (act === 'nuovo-operaio') return modificaOperaio(null);
+    if (act === 'nuovo-costo') return modificaCosto(null, t.dataset.c || '');
+    if (act === 'modifica-costo') return modificaCosto(t.dataset.id);
+    if (t.dataset.fk) { filtroCosti = t.dataset.fk; vistaCosti(); return; }
     if (act === 'modifica-operaio') return modificaOperaio(t.dataset.id);
     if (act === 'nuovo-consuntivo') {
       var k = { tipo: 'consuntivo', cantiere_id: t.dataset.id, data: oggi(), stato: 'bozza', titolo: 'Consuntivo ' + (G.consuntivi.filter(function (x) { return x.cantiere_id === t.dataset.id; }).length + 1), righe: [] };
@@ -965,6 +1110,8 @@
   });
   main.addEventListener('change', function (e) {
     var t = e.target;
+    if (t.id === 'costi-cant') { cantiereCosti = t.value; vistaCosti(); return; }
+    if (t.id === 'costi-mese') { meseCosti = t.value; vistaCosti(); return; }
     if (t.closest('#cumulo')) {
       if (t.dataset.grp) $$('#cumulo input[data-in="' + t.dataset.grp.replace(/"/g, '\\"') + '"]:not(:disabled)').forEach(function (i) { i.checked = t.checked; });
       aggiornaBarraCumulo(); return;
