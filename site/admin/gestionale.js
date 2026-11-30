@@ -149,6 +149,57 @@
     }).join('') + '</div><ul class="g-legend g-legend--row"><li><i style="background:#143039"></i><span>Manodopera</span></li><li><i style="background:#FF680B"></i><span>Spese</span></li></ul>';
   }
 
+
+  /* ---------- dati per la dashboard React (window.RDDashboard) ---------- */
+  function datiDashboard(k) {
+    var p = intervallo(k), R = riepilogo(function (r) { return nelPeriodo(r.data, p); });
+    var perMese = !p.da || (new Date(p.a) - new Date(p.da)) / 864e5 > 62, b = {};
+    var bucket = function (d) { var key = perMese ? d.slice(0, 7) : d; return b[key] || (b[key] = { m: 0, s: 0, c: 0 }); };
+    G.rapportini.forEach(function (r) {
+      if (!nelPeriodo(r.data, p)) return;
+      var x = bucket(r.data);
+      r.ore.forEach(function (o) { var c = costoOre(o); if (c != null) x.m += c; });
+      r.spese.forEach(function (s2) { x.s += s2.importo; });
+    });
+    G.consuntivi.forEach(function (c) { if (nelPeriodo(c.data, p)) bucket(c.data).c += totConsuntivo(c); });
+    var keys = Object.keys(b).sort();
+    var lab = function (key) { return perMese ? new Date(key + '-15').toLocaleDateString('it-IT', { month: 'short', year: '2-digit' }) : new Date(key + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
+    var chiusi = G.cantieri.filter(function (c) { return c.stato === 'chiuso'; });
+    var mC = chiusi.reduce(function (a, c) { var x = perCantiere(c.id); return a + x.consuntivato - x.costo; }, 0);
+    var tutti = riepilogo(function () { return true; });
+    var prod = {};
+    G.rapportini.forEach(function (r) { if (!nelPeriodo(r.data, p)) return; r.lavori.forEach(function (l) {
+      var kk = chiaveLav(l), x = prod[kk] || (prod[kk] = { label: l.descrizione, unita: umLabel(l.unita), quantita: 0, giornate: 0 }); x.quantita += l.quantita || 0; x.giornate++; }); });
+    return {
+      kpi: { costo: R.costo, manodopera: R.manodopera, spese: R.spese, ore: R.ore, oreSenzaCosto: R.oreSenzaCosto, consuntivato: R.consuntivato,
+        giorni: Object.keys(R.giorni).length, rapportini: R.rapportini, attivi: G.cantieri.filter(function (c) { return c.stato === 'attivo'; }).length,
+        cantieriTotali: G.cantieri.length, daConsuntivare: tutti.daConsuntivare, mancanti: giorniMancanti(), chiusi: chiusi.length,
+        margineConfermato: chiusi.length ? mC : null, oggiFatto: G.rapportini.some(function (r) { return r.data === oggi(); }),
+        contratti: G.cantieri.filter(function (c) { return c.stato !== 'chiuso'; }).reduce(function (a, c) { return a + (c.importo_contratto || 0); }, 0) },
+      serie: { labels: keys.map(lab), manodopera: keys.map(function (x) { return b[x].m; }), spese: keys.map(function (x) { return b[x].s; }), consuntivato: keys.map(function (x) { return b[x].c; }) },
+      perCategoria: Object.keys(R.perCat).map(function (x) { return { label: speseLabel(x), value: R.perCat[x] }; }),
+      perOperaio: Object.keys(R.perOperaio).map(function (x) { var o = operaio(x); return { label: o ? o.nome : 'Operaio eliminato', value: R.perOperaio[x] }; }),
+      perCantiere: G.cantieri.map(function (c) { var x = riepilogo(function (r) { return r.cantiere_id === c.id && nelPeriodo(r.data, p); });
+        return { id: c.id, label: c.nome, manodopera: x.manodopera, spese: x.spese, consuntivato: x.consuntivato }; })
+        .filter(function (x) { return x.manodopera + x.spese > 0; }).sort(function (a, c) { return (c.manodopera + c.spese) - (a.manodopera + a.spese); }),
+      produzione: Object.keys(prod).map(function (x) { return prod[x]; }).sort(function (a, c) { return c.giornate - a.giornate; }),
+      ultimi: G.rapportini.slice().sort(function (a, c) { return c.data.localeCompare(a.data); }).slice(0, 40).map(function (r) {
+        return { id: r.id, data: r.data, cantiere: nomeCantiere(r.cantiere_id), ore: r.ore.reduce(function (s2, o) { return s2 + o.ore; }, 0), lavori: r.lavori.length, spese: r.spese.reduce(function (s2, x) { return s2 + x.importo; }, 0) }; }),
+      cantieri: G.cantieri.map(function (c) { var x = perCantiere(c.id);
+        return { id: c.id, nome: c.nome, stato: c.stato, cliente: c.cliente_nome || '', costo: x.costo, consuntivato: x.consuntivato, daConsuntivare: x.daConsuntivare, contratto: c.importo_contratto }; }),
+    };
+  }
+  function vistaDashboardReact() {
+    if (!window.RDDashboard) return false;
+    var el = $('#rd-dash');
+    if (!el) { main.innerHTML = '<div id="rd-dash" class="rd-dash"></div>'; el = $('#rd-dash'); }
+    window.RDDashboard.mount(el, {
+      dati: datiDashboard, vai: function (h) { location.hash = h; }, vista: route().id,
+      backgroundImage: '/assets/img/photos/posa-colla-01-lg.jpg', logo: '/assets/img/brand/logo-rd.png', workspaceName: 'Romanazzi',
+    });
+    return true;
+  }
+
   /* ================= DASHBOARD ================= */
   var PERIODI = [['mese', 'Questo mese'], ['scorso', 'Mese scorso'], ['30', 'Ultimi 30 giorni'], ['anno', "Quest'anno"], ['tutto', 'Sempre']];
   var periodo = (function () { try { return localStorage.getItem('rd-g-periodo') || 'mese'; } catch (e) { return 'mese'; } })();
@@ -448,7 +499,13 @@
     R.blocchi.forEach(function (b, bi) {
       var pre = ' data-b="' + bi + '"';
       h += '<div class="g-blocco"' + pre + '><div class="g-blocco-h"><span class="g-blocco-n">' + (bi + 1) + '</span>' +
-        campo('Cantiere', '<select data-campo="cantiere_id"' + pre + ' required>' + opzCantieri(b.cantiere_id, true) + '</select>') +
+        '<div class="g-cant-sel">' + campo('Cantiere', '<select data-campo="cantiere_id"' + pre + ' required>' + opzCantieri(b.cantiere_id, true) + '</select>') +
+        '<button type="button" class="g-plus" data-act="pop-cantiere"' + pre + ' aria-label="Crea un nuovo cantiere" aria-expanded="' + (R.pop === bi) + '">+</button>' +
+        (R.pop === bi ? '<div class="g-pop" role="dialog" aria-label="Nuovo cantiere"><p class="g-pop-t">Nuovo cantiere</p>' +
+          '<input data-pop="nome" placeholder="Nome del cantiere *" autocomplete="off">' +
+          '<input data-pop="cliente" list="g-pop-cl" placeholder="Cliente (dalla rubrica)" autocomplete="off"><datalist id="g-pop-cl">' + clienti.map(function (k) { return '<option value="' + esc(k.nome) + '">'; }).join('') + '</datalist>' +
+          '<input data-pop="indirizzo" placeholder="Indirizzo" autocomplete="off">' +
+          '<p class="g-pop-err" hidden></p><div class="g-pop-a"><button type="button" class="btn" data-act="pop-chiudi">Annulla</button><button type="button" class="btn btn--flare" data-act="pop-crea"' + pre + '>Crea</button></div></div>' : '') + '</div>' +
         (R.blocchi.length > 1 ? '<button type="button" class="del" data-del-b="' + bi + '" aria-label="Togli questo cantiere dal rapportino">×</button>' : '') + '</div>';
 
       /* ore */
@@ -759,6 +816,9 @@
     var tab = { dashboard: 'dashboard', cantieri: 'cantieri', cantiere: 'cantieri', rapportino: 'rapportino', lavori: 'lavori', consuntivo: 'lavori', operai: 'operai' }[r.v] || 'dashboard';
     $$('.g-tabs a').forEach(function (a) { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.body.classList.toggle('g-has-save', r.v === 'rapportino' || r.v === 'consuntivo');
+    var isDash = !{ cantieri: 1, cantiere: 1, rapportino: 1, lavori: 1, consuntivo: 1, operai: 1 }[r.v];
+    document.body.classList.toggle('g-dash', isDash && !!window.RDDashboard);
+    if (!isDash && window.RDDashboard && $('#rd-dash')) window.RDDashboard.unmount();
     if (r.v === 'cantiere' && r.id === 'nuovo') { history.replaceState(null, '', '#cantieri'); vistaCantieri(); modificaCantiere(null); return; }
     if (r.v === 'cantieri') vistaCantieri();
     else if (r.v === 'cantiere') vistaCantiere(r.id, r.sub);
@@ -766,7 +826,7 @@
     else if (r.v === 'lavori') { vistaLavori(r.id); if (r.id) caricaVociPreventivo(r.id); }
     else if (r.v === 'consuntivo') vistaConsuntivo(r.id);
     else if (r.v === 'operai') vistaOperai();
-    else vistaDashboard();
+    else if (!vistaDashboardReact()) vistaDashboard();
   }
   var ultimaVista = '';
   window.addEventListener('hashchange', function () {
@@ -797,6 +857,21 @@
     if ($('#rap') && main.contains(t)) {
       var B = t.dataset.b != null ? bozza.blocchi[+t.dataset.b] : null;
       if (t.dataset.meteo) { leggiRapportino(); bozza.meteo = bozza.meteo === t.dataset.meteo ? '' : t.dataset.meteo; ridisegna(); return; }
+      if (act === 'pop-cantiere') { leggiRapportino(); bozza.pop = bozza.pop === +t.dataset.b ? null : +t.dataset.b; ridisegna('.g-pop [data-pop=nome]'); return; }
+      if (act === 'pop-chiudi') { leggiRapportino(); bozza.pop = null; ridisegna(); return; }
+      if (act === 'pop-crea') {
+        var pop = t.closest('.g-pop'), v = function (k) { return $('[data-pop=' + k + ']', pop).value.trim(); };
+        var perr = $('.g-pop-err', pop);
+        if (!v('nome')) { perr.textContent = 'Scrivi il nome del cantiere.'; perr.hidden = false; $('[data-pop=nome]', pop).focus(); return; }
+        var cl = clienti.filter(function (k) { return norm(k.nome) === norm(v('cliente')); })[0];
+        leggiRapportino(); t.disabled = true;
+        var bi2 = +t.dataset.b;
+        salva([{ tipo: 'cantiere', nome: v('nome'), cliente_nome: v('cliente'), cliente_id: cl ? cl.id : '', indirizzo: v('indirizzo'), stato: 'attivo', data_inizio: bozza.data }]).then(function (j) {
+          bozza.blocchi[bi2].cantiere_id = j.salvati[0].id; bozza.pop = null;
+          var y = window.scrollY; disegnaRapportino(); window.scrollTo(0, y); toast('Cantiere creato ✓');
+        }).catch(function (x) { perr.textContent = x.message; perr.hidden = false; t.disabled = false; });
+        return;
+      }
       if (act === 'add-cantiere') {
         leggiRapportino();
         bozza.blocchi.push(nuovoBlocco('', bozza.blocchi.map(function (b) { return b.cantiere_id; })));
