@@ -189,7 +189,7 @@
     var ora = new Date().getHours(), saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera';
     var h = '<section class="g-hero"><div class="g-hero-top"><div><p class="g-hero-k">' + esc(saluto) + ' · ' + esc(gg(oggi(), true)) + '</p><h1>Dashboard</h1></div>' +
       '<a class="g-hero-cta' + (oggiFatto ? ' is-ok' : '') + '" href="#rapportino"><i aria-hidden="true">' + (oggiFatto ? '✓' : '+') + '</i><span><b>' + (oggiFatto ? 'Rapportino inserito' : 'Rapportino di oggi') + '</b><small>' + (oggiFatto ? 'Aggiungine un altro' : 'Ore, lavori e spese') + '</small></span></a></div>' +
-      '<div class="g-hero-nums"><div><small>Costo del periodo</small><b>' + esc(eur(R.costo)) + '</b></div><div><small>Ore lavorate</small><b>' + esc(qty(R.ore)) + ' h</b></div><div><small>Consuntivato</small><b>' + esc(eur(R.consuntivato)) + '</b></div><div><small>Differenza</small><b class="' + (R.consuntivato - R.costo >= 0 ? 'is-pos' : 'is-neg') + '">' + (R.consuntivato - R.costo >= 0 ? '+' : '−') + esc(eur(Math.abs(R.consuntivato - R.costo))) + '</b></div></div></section>';
+      '<div class="g-hero-nums"><div><small>Costo del periodo</small><b>' + esc(eur(R.costo)) + '</b></div><div><small>Ore lavorate</small><b>' + esc(qty(R.ore)) + ' h</b></div><div><small>Consuntivato</small><b>' + esc(eur(R.consuntivato)) + '</b></div><div><small>Margine</small><b class="' + (R.consuntivato - R.costo >= 0 ? 'is-pos' : 'is-neg') + '">' + (R.consuntivato - R.costo >= 0 ? '+' : '−') + esc(eur(Math.abs(R.consuntivato - R.costo))) + '</b></div></div></section>';
     h += '<div class="g-seg g-seg--pill" role="group" aria-label="Periodo">' + PERIODI.map(function (x) { return '<button type="button" data-periodo="' + x[0] + '" aria-pressed="' + (x[0] === periodo) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
 
     h += '<h2 class="g-h2">Il periodo</h2><div class="g-kpis">';
@@ -207,7 +207,7 @@
     /* ---- costi a confronto con il consuntivato ---- */
     var diff = R.consuntivato - R.costo, giorni = Object.keys(R.giorni).length;
     h += '<h2 class="g-h2">Costi e consuntivato</h2><div class="g-kpis">';
-    h += kpi(R.consuntivato || R.costo ? (diff >= 0 ? '+' : '−') + eur(Math.abs(diff)) : '—', 'Differenza', 'Consuntivato meno costi del periodo. Positiva: i lavori contabilizzati coprono le spese. È indicativa finché il cantiere non è chiuso.',
+    h += kpi(R.consuntivato || R.costo ? (diff >= 0 ? '+' : '−') + eur(Math.abs(diff)) : '—', 'Margine', 'Consuntivato meno costi del periodo. Positiva: i lavori contabilizzati coprono le spese. È indicativa finché il cantiere non è chiuso.',
       '', R.consuntivato || R.costo ? (diff >= 0 ? 'ok' : 'warn') : '');
     h += kpi(R.costo ? pct(R.consuntivato / R.costo) : '—', 'Copertura dei costi', 'Quanta parte dei costi è già coperta dal consuntivato: 100% vuol dire pari, sopra 100% si guadagna.',
       R.costo ? '<span class="g-prog"><i style="width:' + Math.min(100, R.consuntivato / R.costo * 100) + '%"></i></span>' : '');
@@ -220,7 +220,7 @@
       var x = riepilogo(function (r) { return r.cantiere_id === c.id && nelPeriodo(r.data, p); });
       return { c: c, costo: x.costo, cons: x.consuntivato };
     }).filter(function (o) { return o.costo || o.cons; }).sort(function (a, b) { return (b.costo + b.cons) - (a.costo + a.cons); });
-    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Costi e consuntivato per cantiere</h2><p class="g-kpi-m">Per ogni cantiere, nel periodo: barra scura i costi, arancione il consuntivato; a destra la differenza.</p></div>';
+    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Costi e consuntivato per cantiere</h2><p class="g-kpi-m">Per ogni cantiere, nel periodo: barra scura i costi, arancione il consuntivato; a destra il margine.</p></div>';
     if (!conf.length) h += '<p class="muted g-nodata">Nessun dato nel periodo.</p>';
     else {
       var mx = Math.max.apply(null, conf.map(function (o) { return Math.max(o.costo, o.cons); })) || 1;
