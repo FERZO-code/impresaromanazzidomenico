@@ -610,3 +610,104 @@ h2 { font-size: 1.6rem; }
 @media (min-width: 900px) { .g-dash .g-wrap { padding-bottom: 24px; } }
 .rd-dash { min-height: 70vh; }
 .g-dash .a-bar { position: relative; z-index: 21; }
+
+/* =================== GESTIONALE: stile "vetro" come la dashboard ===================
+   Foto di posa sullo sfondo, pannelli smerigliati, Manrope (caricato da rd-dashboard.css). */
+.g-body {
+  --gl-ink: #1c2226; --gl-muted: #3a4448; --gl-line: rgb(20 48 57 / 14%); --gl-rim: rgb(255 253 246 / 55%);
+  --gl-card: rgb(250 247 242 / 62%); --gl-card-2: rgb(255 251 245 / 40%); --gl-inner: rgb(255 252 247 / 48%); --gl-raised: rgb(255 252 247 / 88%);
+  --gl-edge: rgb(255 254 247 / 84%); --gl-shade: rgb(20 40 46 / 16%);
+  --g-bg: transparent; --g-card: var(--gl-card); --g-line: var(--gl-line); --g-track: rgb(20 48 57 / 12%);
+  --g-sh: inset 0 1px 1px var(--gl-edge), inset 0 -1px 1px var(--gl-shade), 0 8px 24px rgb(14 28 33 / 12%);
+  --g-r: 20px;
+  background: #6f6a62; font-family: "Manrope Variable", Manrope, var(--f-body); font-variant-numeric: tabular-nums;
+}
+.g-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(116deg, rgb(20 48 57 / 50%), transparent 45%, rgb(255 104 11 / 16%) 78%, transparent), linear-gradient(0deg, rgb(10 24 29 / 42%), transparent 60%),
+    url("/assets/img/photos/posa-colla-01-lg.jpg") center 55% / cover no-repeat; filter: saturate(.85); }
+.g-body .a-bar { position: relative; z-index: 21; }
+/* titoli: niente maiuscolo condensato, come la dashboard */
+.g-body .g-head h1, .g-body .g-h2, .g-body .g-h3, .g-body .g-item-h b, .g-body .g-item--r b, .g-body .g-empty b, .g-body .g-grp-h .check b, .g-body .g-pop-t,
+.g-body .edit-dlg h2, .g-body .g-tot, .g-body .g-addcant {
+  font-family: "Manrope Variable", Manrope, sans-serif; text-transform: none; letter-spacing: -.03em; }
+.g-body .g-head h1 { font-size: clamp(30px, 3.4vw, 48px); font-weight: 780; letter-spacing: -.06em; line-height: 1.03; color: #fff; text-shadow: 0 2px 18px rgb(0 0 0 / 30%); }
+.g-body .g-head .label, .g-body .g-back, .g-body .g-sub { color: #fff; text-shadow: 0 1px 8px rgb(0 0 0 / 35%); }
+.g-body .g-head .label::before { background: #ff8a3d; }
+.g-body .g-sub.muted { color: rgb(255 255 255 / 88%); }
+.g-body .g-h2 { color: #fff; font-size: 17px; font-weight: 800; text-shadow: 0 1px 8px rgb(0 0 0 / 35%); }
+.g-body .g-h3 { font-size: 15px; font-weight: 810; }
+.g-body .g-wrap > .alert, .g-body #g-main > .alert { backdrop-filter: blur(12px); }
+
+/* pannelli di vetro */
+.g-body .g-box, .g-body .g-item, .g-body .g-kpi, .g-body .g-empty, .g-body .g-addcant, .g-body .g-today {
+  border: 1px solid var(--gl-rim); border-radius: var(--g-r);
+  background: linear-gradient(144deg, var(--gl-card-2), transparent 66%), var(--gl-card);
+  box-shadow: var(--g-sh); backdrop-filter: blur(14px) saturate(1.25); -webkit-backdrop-filter: blur(14px) saturate(1.25); color: var(--gl-ink); }
+.g-body .g-item::before { width: 4px; border-radius: 0 4px 4px 0; top: 14px; bottom: 14px; background: #ff680b; }
+.g-body .g-item:hover { background: linear-gradient(144deg, var(--gl-card-2), transparent 66%), rgb(255 252 247 / 76%); }
+.g-body .g-empty { border-style: solid; }
+.g-body .g-nums > span, .g-body .g-chips-ro li, .g-body .g-grp-t > span, .g-body .g-righe li, .g-body .g-cons li, .g-body .g-prod li { background: var(--gl-inner); border-radius: 12px; }
+.g-body .g-nums .is-warn, .g-body .g-grp-t > span:first-child { background: rgb(255 104 11 / 14%); }
+.g-body .g-st { background: rgb(11 107 87 / 13%); color: #0b6b57; }
+.g-body .g-st--sospeso { background: rgb(255 104 11 / 15%); color: #b94400; }
+.g-body .g-st--chiuso { background: rgb(20 48 57 / 10%); color: var(--gl-muted); }
+.g-body .g-date { background: linear-gradient(145deg, #1d4955, #0c232a); border-radius: 14px; }
+.g-body .g-prog i { background: linear-gradient(90deg, #0b6b57, #3e8a99); }
+.g-body .muted, .g-body .g-item-s, .g-body .g-kpi-m { color: var(--gl-muted); }
+.g-body .g-kpi-m { border-top-color: var(--gl-line); }
+
+/* filtri a pillola dentro una barra di vetro */
+.g-body .g-seg { margin: 0 0 16px; padding: 4px; gap: 4px; width: fit-content; max-width: 100%; border-radius: 999px; border: 1px solid var(--gl-rim);
+  background: rgb(236 232 225 / 55%); backdrop-filter: blur(15px) saturate(1.35); -webkit-backdrop-filter: blur(15px) saturate(1.35); box-shadow: inset 0 1px 1px var(--gl-edge); }
+.g-body .g-seg > * { box-shadow: none; background: transparent; text-transform: none; letter-spacing: 0; font-weight: 750; font-size: 13px; min-height: 38px; }
+.g-body .g-seg [aria-pressed="true"], .g-body .g-seg [aria-selected="true"] { background: #143039; color: #fff; box-shadow: 0 4px 12px -4px rgb(20 48 57 / 60%); }
+
+/* pulsanti */
+.g-body .btn { border-radius: 999px; text-transform: none; letter-spacing: 0; font-weight: 790; font-size: 13px; box-shadow: inset 0 0 0 1px var(--gl-rim); background: var(--gl-raised); }
+.g-body .btn--flare { background: #ff680b; color: #14100d; box-shadow: 0 6px 16px -6px rgb(255 104 11 / 75%); }
+.g-body .btn--ink { background: #143039; color: #fff; box-shadow: none; }
+.g-body .btn.danger { background: rgb(255 252 247 / 80%); box-shadow: inset 0 0 0 1px rgb(179 38 30 / 45%); }
+.g-body .g-link { color: #b94400; }
+
+/* campi */
+.g-body .field > span { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 750; color: var(--gl-muted); }
+.g-body .field input, .g-body .field select, .g-body .field textarea, .g-body .g-righe input, .g-body .g-righe select, .g-body .g-cons input, .g-body .g-step input, .g-body .g-pop input {
+  border: 1px solid var(--gl-line); border-radius: 12px; background: rgb(255 253 250 / 82%); }
+.g-body .field input:focus, .g-body .field select:focus, .g-body .field textarea:focus, .g-body .g-righe input:focus, .g-body .g-righe select:focus, .g-body .g-cons input:focus {
+  border-color: #ff680b; box-shadow: 0 0 0 3px rgb(255 104 11 / 18%); }
+.g-body .g-righe input[readonly] { background: transparent; border-color: transparent; }
+
+/* rapportino */
+.g-body .g-blocco-h { border: 1px solid rgb(196 238 231 / 35%); border-radius: var(--g-r);
+  background: radial-gradient(ellipse at 5% -20%, #2f6f7d, transparent 68%), linear-gradient(145deg, #1d4955, #0c232a); box-shadow: 0 10px 24px -10px rgb(14 40 48 / 55%); }
+.g-body .g-blocco-h .field > span { color: #d6e6e9; }
+.g-body .g-blocco-n { border-radius: 12px; background: #ff680b; }
+.g-body .g-ore li { border: 1px solid var(--gl-line); border-radius: 14px; background: rgb(255 253 250 / 60%); }
+.g-body .g-ore li.is-on { border-color: rgb(11 107 87 / 45%); background: rgb(11 107 87 / 10%); }
+.g-body .g-step button { border: 1px solid rgb(20 48 57 / 30%); border-radius: 12px; background: rgb(255 253 250 / 90%); }
+.g-body .g-step input { border: 1px solid rgb(20 48 57 / 30%); }
+.g-body .g-meteo button { border: 1px solid var(--gl-line); background: rgb(255 253 250 / 60%); }
+.g-body .g-meteo [aria-pressed="true"] { background: #143039; border-color: #143039; color: #fff; }
+.g-body .g-addcant { color: #143039; border-style: dashed; }
+.g-body .g-badge-ok { border-radius: 999px; background: rgb(11 107 87 / 13%); color: #0b6b57; }
+.g-body .del { border-radius: 12px; border: 1px solid var(--gl-line); background: rgb(255 253 250 / 85%); }
+
+/* barre fisse: salvataggio e sezioni */
+.g-body .g-save { border-radius: 22px; left: 10px; right: 10px; padding: 8px; border: 1px solid var(--gl-rim);
+  background: rgb(236 232 225 / 66%); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+@media (min-width: 900px) { .g-body .g-save { margin: 0; left: auto; right: auto; } }
+.g-body .g-tabs { background: rgb(14 34 41 / 72%); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); border-bottom-color: rgb(255 255 255 / 10%); }
+.g-body .g-tabs a { font-family: "Manrope Variable", Manrope, sans-serif; text-transform: none; letter-spacing: 0; font-weight: 750; }
+
+/* finestre, popover, avvisi */
+.g-body .edit-dlg { background: #f3f1ec; border-radius: 24px; }
+.g-body .edit-dlg::backdrop { background: rgb(10 22 27 / 45%); backdrop-filter: blur(5px); }
+.g-body .edit-dlg h2 { font-size: 24px; font-weight: 820; }
+.g-body .g-pop { border-radius: 18px; background: rgb(246 244 239 / 94%); backdrop-filter: blur(16px); }
+.g-body .g-toast { border-radius: 999px; background: #143039; padding: 12px 20px; }
+.g-body .alert { border-radius: 14px; border-left-width: 0; background: rgb(255 241 230 / 88%); box-shadow: inset 0 0 0 1px rgb(255 104 11 / 30%); }
+.g-body .error { background: rgb(252 235 234 / 92%); box-shadow: inset 0 0 0 1px rgb(179 38 30 / 30%); }
+@media (prefers-reduced-transparency: reduce) {
+  .g-body .g-box, .g-body .g-item, .g-body .g-kpi, .g-body .g-empty, .g-body .g-save, .g-body .g-seg { background: #f3f1ec; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+.g-body .btn--ghost-inv { background: rgb(255 255 255 / 8%); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%); }
