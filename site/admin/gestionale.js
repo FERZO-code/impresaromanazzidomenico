@@ -1009,6 +1009,17 @@
     tab.addEventListener('click', function () { mostra(!document.body.classList.contains('a-bar-on')); });
     bar.addEventListener('focusin', function () { mostra(true); });
     window.addEventListener('hashchange', function () { mostra(false); });
+    /* scendendo con la pagina la barra si richiude (anche il menu a tendina) */
+    var ultimoY = window.scrollY;
+    window.addEventListener('scroll', function () {
+      var y = window.scrollY;
+      if (y > ultimoY + 8 && document.body.classList.contains('a-bar-on')) {
+        mostra(false);
+        var m = document.getElementById('a-menu'), b = document.querySelector('.a-menu-btn');
+        if (m) m.classList.remove('is-open'); if (b) b.setAttribute('aria-expanded', 'false');
+      }
+      ultimoY = y;
+    }, { passive: true });
   })();
 
   carica().then(squadraIniziale).then(render).catch(function (e) { main.innerHTML = ''; errore(e.message); });

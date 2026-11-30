@@ -750,3 +750,20 @@ h2 { font-size: 1.6rem; }
 }
 @keyframes a-menu-in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .a-menu { animation: none; } }
+
+/* ---------- computer: sezioni del gestionale in una barra laterale ---------- */
+@media (min-width: 900px) {
+  .g-body { --g-side: 220px; }
+  .g-body .g-tabs { position: fixed; z-index: 20; top: 0; bottom: 0; left: 0; right: auto; width: var(--g-side); display: flex; flex-direction: column; justify-content: flex-start;
+    gap: 4px; padding: 96px 12px 24px; border: 0; border-right: 1px solid rgb(255 255 255 / 10%); border-radius: 0; }
+  .g-body .g-tabs a { justify-content: flex-start; grid-auto-flow: column; gap: 12px; padding: 12px 14px; border: 0; border-radius: 14px; font-size: .92rem; }
+  .g-body .g-tabs a[aria-current="page"] { background: rgb(255 255 255 / 10%); color: #fff; box-shadow: inset 3px 0 0 #FF680B; }
+  .g-body .g-tabs a:not([aria-current]):hover { background: rgb(255 255 255 / 6%); color: #fff; }
+  .g-body .g-tabs .g-tab-main { order: -1; margin-bottom: 10px; justify-content: center; background: #FF680B; color: #14100d; box-shadow: 0 8px 20px -8px rgb(255 104 11 / 80%); }
+  .g-body .g-tabs .g-tab-main svg { stroke: #14100d; }
+  .g-body .g-tabs .g-tab-main[aria-current="page"] { background: #ff7d2e; color: #14100d; box-shadow: 0 8px 20px -8px rgb(255 104 11 / 80%); }
+  .g-body { padding-left: var(--g-side); }
+  .g-body.g-dash .a-bar { left: var(--g-side); }
+  .g-body .a-bar-tab { left: calc(50% + var(--g-side) / 2); }
+  .g-body .g-tabs::before { content: ""; position: absolute; top: 24px; left: 24px; width: 44px; height: 44px; border-radius: 12px; background: url("/assets/img/brand/logo-rd.png") center / cover; }
+}
