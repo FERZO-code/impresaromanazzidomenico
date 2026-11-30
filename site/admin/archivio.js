@@ -27,6 +27,7 @@
       li.appendChild(tag);
       li.appendChild(el('h3', null, d.cliente_nome || 'Senza cliente'));
       if (d.oggetto) li.appendChild(el('p', null, d.oggetto));
+      if (d.consuntivo_id) li.appendChild(el('p', 'muted', '↳ Dal consuntivo del gestionale cantieri'));
       var riga = [d.totale != null ? EUR.format(d.totale) : '', d.foto ? d.foto + (d.foto === 1 ? ' foto' : ' foto') : ''].filter(Boolean).join(' · ');
       if (riga) li.appendChild(el('p', 'muted', riga));
       var act = el('div', 'actions');

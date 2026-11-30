@@ -74,13 +74,13 @@ export async function eliminaCliente(id) {
 
 /* ---------- documenti ---------- */
 const riassunto = (d) => ({ id: d.id, tipo: d.tipo, data: d.data, cliente_id: d.cliente_id || "", cliente_nome: (d.cliente && d.cliente.nome) || "",
-  oggetto: d.oggetto || "", totale: d._totale ?? null, foto: (d.foto || []).length, aggiornato: d.aggiornato });
+  oggetto: d.oggetto || "", consuntivo_id: d.consuntivo_id || "", totale: d._totale ?? null, imponibile: d._imponibile ?? null, foto: (d.foto || []).length, aggiornato: d.aggiornato });
 
 export async function listaDocumenti() {
   if (mem()) return [...MEM.documenti.values()].map(riassunto).sort((a, b) => (b.aggiornato || "").localeCompare(a.aggiornato || ""));
   const s = await db();
   const rows = await s`SELECT id, tipo, data, cliente_id, cliente_nome, oggetto, totale::float AS totale,
-                              coalesce(jsonb_array_length(dati->'foto'), 0) AS foto, aggiornato
+                              coalesce(jsonb_array_length(dati->'foto'), 0) AS foto, coalesce(dati->>'consuntivo_id', '') AS consuntivo_id, (dati->>'_imponibile')::float AS imponibile, aggiornato
                        FROM documenti ORDER BY aggiornato DESC LIMIT 500`;
   return rows;
 }
@@ -135,6 +135,12 @@ export async function eliminaRichiesta(id) {
 
 /* ---------- gestionale: operai, cantieri, rapportini, consuntivi ----------
    Un'unica tabella: tipo + record completo in jsonb. */
+export async function leggiGestione(id) {
+  if (mem()) return MEM.gestione.get(id) || null;
+  const s = await db();
+  const r = await s`SELECT dati FROM gestione WHERE id = ${id}`;
+  return r.length ? r[0].dati : null;
+}
 export async function listaGestione() {
   if (mem()) return [...MEM.gestione.values()];
   const s = await db();

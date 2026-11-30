@@ -19,6 +19,7 @@ export function pulisciDocumento(b) {
     voci: (Array.isArray(b.voci) ? b.voci : []).slice(0, 200).map((v) => ({
       descrizione: str(v.descrizione, 1000), dettaglio: str(v.dettaglio, 1000), unita: str(v.unita, 20),
       quantita: n(v.quantita), prezzo_unitario: n(v.prezzo_unitario), importo: n(v.importo),
+      rif: /^[\w-]{8,60}$/.test(v.rif || "") ? v.rif : "", // riga del consuntivo da cui arriva
     })),
     mostra_prezzi: b.mostra_prezzi === true,
     totale_manuale: n(b.totale_manuale),
@@ -29,6 +30,8 @@ export function pulisciDocumento(b) {
     acconti: (Array.isArray(b.acconti) ? b.acconti : []).slice(0, 20).map((a) => ({ descrizione: str(a.descrizione, 100), data: str(a.data, 10), importo: n(a.importo) })),
     condizioni: (Array.isArray(b.condizioni) ? b.condizioni : []).slice(0, 30).map((x) => str(x, 500)),
     note: str(b.note, 4000),
+    /* conto creato dal gestionale: da quale consuntivo arriva */
+    consuntivo_id: /^[\w-]{8,60}$/.test(b.consuntivo_id || "") ? b.consuntivo_id : "",
     foto: (Array.isArray(b.foto) ? b.foto : []).slice(0, MAX_FOTO)
       .filter((f) => f && typeof f.src === "string" && FOTO.test(f.src))
       .map((f) => ({ src: f.src, didascalia: str(f.didascalia, 200) })),

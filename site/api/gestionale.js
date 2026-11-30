@@ -45,7 +45,7 @@ const PULISCI = {
   }),
   consuntivo: (r) => ({
     numero: str(r.numero, 30), data: data(r.data) || new Date().toISOString().slice(0, 10), cantiere_id: rif(r.cantiere_id),
-    titolo: str(r.titolo, 200), stato: uno(r.stato, ["bozza", "definitivo"]),
+    titolo: str(r.titolo, 200), stato: uno(r.stato, ["bozza", "definitivo"]), conto_id: rif(r.conto_id),
     righe: lista(r.righe, 200, (g) => (g && str(g.descrizione, 300) ? {
       id: id(g.id), descrizione: str(g.descrizione, 300), unita: str(g.unita, 12), quantita: num(g.quantita), prezzo_unitario: num(g.prezzo_unitario),
       origini: lista(g.origini, 400, (o) => (o && rif(o.rapportino_id) && rif(o.lavoro_id) ? { rapportino_id: o.rapportino_id, lavoro_id: o.lavoro_id } : null)),

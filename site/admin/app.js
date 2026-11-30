@@ -243,7 +243,7 @@
 
   /* ---------- 2. editor ---------- */
   var form = $('#form'), righe = $('#righe');
-  var UNITA = [['mq', 'm²'], ['ml', 'ml'], ['pz', 'pz'], ['cad', 'cad'], ['h', 'ore'], ['kg', 'kg'], ['a corpo', 'a corpo'], ['', '—']];
+  /* unità di misura condivise con il gestionale (admin/comune.js) */
 
   function riga(v) {
     v = v || {};
@@ -251,13 +251,14 @@
     tr.innerHTML =
       '<td class="desc" data-l="Descrizione"><textarea class="tit" rows="1" aria-label="Descrizione"></textarea>' +
       '<textarea class="det" rows="1" placeholder="Dettaglio (facoltativo)" aria-label="Dettaglio della voce"></textarea></td>' +
-      '<td data-l="U.M."><select aria-label="Unità di misura">' + UNITA.map(function (u) { return '<option value="' + u[0] + '">' + u[1] + '</option>'; }).join('') + '</select></td>' +
+      '<td data-l="U.M."><select aria-label="Unità di misura">' + window.RD_OPZIONI_UM(v.unita != null ? v.unita : 'mq') + '</select></td>' +
       '<td class="num" data-l="Q.tà"><input inputmode="decimal" aria-label="Quantità"></td>' +
       '<td class="num" data-l="Prezzo €"><input inputmode="decimal" aria-label="Prezzo unitario"></td>' +
       '<td class="num" data-l="Importo €"><input inputmode="decimal" aria-label="Importo"></td>' +
       '<td class="azioni"><button class="mv" type="button" data-mv="-1" aria-label="Sposta la voce su">↑</button>' +
       '<button class="mv" type="button" data-mv="1" aria-label="Sposta la voce giù">↓</button>' +
       '<button class="del" type="button" aria-label="Rimuovi voce">×</button></td>';
+    tr.dataset.rif = v.rif || ''; // collegamento alla riga del consuntivo del gestionale
     var f = campi(tr);
     f.tit.value = v.descrizione || '';
     f.det.value = v.dettaglio || '';
@@ -276,7 +277,7 @@
   }
   function leggiRiga(tr) {
     var f = campi(tr);
-    return { descrizione: f.tit.value.trim(), dettaglio: f.det.value.trim(), unita: f.um.value, quantita: parseNum(f.q.value), prezzo_unitario: parseNum(f.p.value), importo: parseNum(f.imp.value) };
+    return { descrizione: f.tit.value.trim(), dettaglio: f.det.value.trim(), unita: f.um.value, quantita: parseNum(f.q.value), prezzo_unitario: parseNum(f.p.value), importo: parseNum(f.imp.value), rif: tr.dataset.rif || '' };
   }
 
   function leggiForm() {
@@ -287,6 +288,7 @@
       cliente: { nome: g('cliente.nome'), indirizzo: g('cliente.indirizzo'), codice_fiscale_piva: g('cliente.codice_fiscale_piva'), telefono: g('cliente.telefono') },
       cliente_id: form.dataset.clienteId || '',
       doc_id: form.dataset.docId || '',
+      consuntivo_id: form.dataset.consuntivoId || '',
       cantiere: g('cantiere'),
       oggetto: g('oggetto'),
       valido_fino: g('valido_fino'),
@@ -362,6 +364,7 @@
   function apriEditor(d, daBozza) {
     form.reset();
     righe.innerHTML = '';
+    form.dataset.consuntivoId = d.consuntivo_id || ''; // conto nato da un consuntivo del gestionale
     var tipo = d.tipo === 'conto' ? 'conto' : 'preventivo';
     form.querySelector('input[name="tipo"][value="' + tipo + '"]').checked = true;
     form.elements.numero.value = d.numero || '';
@@ -623,7 +626,13 @@
       var d = j.documento, copia = qs.get('copia');
       history.replaceState(null, '', '/admin/');
       if (copia) { d.data = new Date().toISOString().slice(0, 10); d.valido_fino = ''; d.acconti = []; }
-      apriEditor(Object.assign({}, d, { doc_id: copia ? '' : d.id, _daArchivio: true }), true);
+      apriEditor(Object.assign({}, d, { doc_id: copia ? '' : d.id, consuntivo_id: copia ? '' : d.consuntivo_id, _daArchivio: true }), true);
+      if (d.consuntivo_id && !copia) {
+        var back = document.createElement('a');
+        back.className = 'btn btn--ink da-gestionale'; back.href = '/admin/cantieri.html#consuntivo/' + encodeURIComponent(d.consuntivo_id);
+        back.textContent = '← Torna al consuntivo del cantiere';
+        var dove = document.querySelector('main') || document.body; dove.insertBefore(back, dove.firstChild);
+      }
       statoDoc(copia ? 'Copia di un documento dell\'archivio: verrà salvata come documento nuovo.' : 'Aperto dall\'archivio. Le modifiche si salvano con "Salva nell\'archivio" o scaricando il PDF.', !copia);
     }).catch(function (e) { errore($('#err-foto'), e.message); });
   }

@@ -40,7 +40,7 @@ const L = 53, R = 741, CW = R - L;   // margini in px
 const TOP = 38, LIMIT = 1065;        // inizio pagine successive, ultimo px utile per il contenuto
 const FOOT_RULE = 1085, FOOT_TEXT = 1108;
 
-const UNITA = { mq: "m²", ml: "ml", pz: "pz", cad: "cad", h: "ore", kg: "kg", "a corpo": "a corpo" };
+import { UNITA } from "./unita.js"; // elenco condiviso con l'area riservata
 
 const euro = (n) => new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }).format(n) + " €";
 const qta = (n) => new Intl.NumberFormat("it-IT", { maximumFractionDigits: 3, useGrouping: false }).format(n);
