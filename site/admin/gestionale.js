@@ -994,5 +994,22 @@
     return salva(SQUADRA.map(function (n) { return { tipo: 'operaio', nome: n, mansione: '', costo_orario: null, attivo: true }; }));
   }
 
+  /* Dashboard: la barra dell'area riservata si nasconde e ricompare
+     portando il mouse in cima alla pagina (o toccando la linguetta sul telefono). */
+  (function () {
+    var bar = $('.a-bar'), tab = document.createElement('button');
+    tab.type = 'button'; tab.className = 'a-bar-tab'; tab.setAttribute('aria-label', 'Mostra il menu'); tab.innerHTML = '<span aria-hidden="true"></span>';
+    document.body.appendChild(tab);
+    var mostra = function (si) { document.body.classList.toggle('a-bar-on', !!si); };
+    document.addEventListener('mousemove', function (e) {
+      if (!document.body.classList.contains('g-dash')) return;
+      if (e.clientY < 24) mostra(true);
+      else if (!bar.contains(e.target) && e.clientY > bar.offsetHeight + 40) mostra(false);
+    });
+    tab.addEventListener('click', function () { mostra(!document.body.classList.contains('a-bar-on')); });
+    bar.addEventListener('focusin', function () { mostra(true); });
+    window.addEventListener('hashchange', function () { mostra(false); });
+  })();
+
   carica().then(squadraIniziale).then(render).catch(function (e) { main.innerHTML = ''; errore(e.message); });
 })();
