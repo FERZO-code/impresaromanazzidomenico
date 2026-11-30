@@ -569,3 +569,23 @@ h2 { font-size: 1.6rem; }
 .a-sub a[aria-current="page"] { color: var(--paper); border-bottom-color: var(--flare); }
 .a-sub a:hover { color: var(--paper); }
 @media (max-width: 700px) { .a-sub a { flex: 1; text-align: center; padding: 12px 8px; } }
+
+/* costi a confronto con il consuntivato */
+.g-hero-nums .is-pos { color: #8FE0A8; } .g-hero-nums .is-neg { color: #FFB27A; }
+.g-vs { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.g-vs a { display: grid; gap: 5px; text-decoration: none; color: inherit; }
+.g-vs-h { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.g-vs-h b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-vs-h em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: 999px; font-size: .85rem; }
+.is-pos { color: #1F5132; } .is-neg { color: #B3261E; }
+.g-vs-h .is-pos { background: #DFF0E3; } .g-vs-h .is-neg { background: #FCEBEA; }
+.g-vs-b { display: grid; grid-template-columns: 1fr; position: relative; height: 22px; background: var(--g-track); border-radius: 8px; overflow: hidden; }
+.g-vs-b i { display: block; height: 100%; border-radius: 8px; min-width: 3px; }
+.g-vs-b .c { background: linear-gradient(90deg, #143039, #2A5A67); } .g-vs-b .k { background: linear-gradient(90deg, #FF680B, #FF8E47); }
+.g-vs-b small { position: absolute; left: 8px; top: 0; line-height: 22px; font-size: .74rem; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.45); white-space: nowrap; }
+.g-prod { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.g-prod li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; background: var(--g-bg); border-radius: 12px; }
+.g-prod span small { display: block; color: var(--ash); font-size: .76rem; }
+.g-prod b { font: 700 1.4rem/1 var(--f-display); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.g-prod b small { font: 400 .8rem var(--f-body); color: var(--ash); }
+.g-chart + .g-chart, .g-kpis + .g-chart { margin-top: 12px; }

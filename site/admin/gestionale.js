@@ -189,7 +189,7 @@
     var ora = new Date().getHours(), saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera';
     var h = '<section class="g-hero"><div class="g-hero-top"><div><p class="g-hero-k">' + esc(saluto) + ' · ' + esc(gg(oggi(), true)) + '</p><h1>Dashboard</h1></div>' +
       '<a class="g-hero-cta' + (oggiFatto ? ' is-ok' : '') + '" href="#rapportino"><i aria-hidden="true">' + (oggiFatto ? '✓' : '+') + '</i><span><b>' + (oggiFatto ? 'Rapportino inserito' : 'Rapportino di oggi') + '</b><small>' + (oggiFatto ? 'Aggiungine un altro' : 'Ore, lavori e spese') + '</small></span></a></div>' +
-      '<div class="g-hero-nums"><div><small>Costo del periodo</small><b>' + esc(eur(R.costo)) + '</b></div><div><small>Ore lavorate</small><b>' + esc(qty(R.ore)) + ' h</b></div><div><small>Consuntivato</small><b>' + esc(eur(R.consuntivato)) + '</b></div><div><small>Cantieri attivi</small><b>' + attivi.length + '</b></div></div></section>';
+      '<div class="g-hero-nums"><div><small>Costo del periodo</small><b>' + esc(eur(R.costo)) + '</b></div><div><small>Ore lavorate</small><b>' + esc(qty(R.ore)) + ' h</b></div><div><small>Consuntivato</small><b>' + esc(eur(R.consuntivato)) + '</b></div><div><small>Differenza</small><b class="' + (R.consuntivato - R.costo >= 0 ? 'is-pos' : 'is-neg') + '">' + (R.consuntivato - R.costo >= 0 ? '+' : '−') + esc(eur(Math.abs(R.consuntivato - R.costo))) + '</b></div></div></section>';
     h += '<div class="g-seg g-seg--pill" role="group" aria-label="Periodo">' + PERIODI.map(function (x) { return '<button type="button" data-periodo="' + x[0] + '" aria-pressed="' + (x[0] === periodo) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
 
     h += '<h2 class="g-h2">Il periodo</h2><div class="g-kpis">';
@@ -203,6 +203,43 @@
     h += kpi(eur(R.consuntivato), 'Consuntivato', 'Valore dei lavori inseriti nei consuntivi con data nel periodo: quanto si può fatturare.');
     h += kpi(R.ore && R.consuntivato ? eur(R.consuntivato / R.ore) : '—', 'Consuntivato per ora', "Consuntivato diviso le ore lavorate: quanto rende in media un'ora di lavoro.");
     h += '</div>';
+
+    /* ---- costi a confronto con il consuntivato ---- */
+    var diff = R.consuntivato - R.costo, giorni = Object.keys(R.giorni).length;
+    h += '<h2 class="g-h2">Costi e consuntivato</h2><div class="g-kpis">';
+    h += kpi(R.consuntivato || R.costo ? (diff >= 0 ? '+' : '−') + eur(Math.abs(diff)) : '—', 'Differenza', 'Consuntivato meno costi del periodo. Positiva: i lavori contabilizzati coprono le spese. È indicativa finché il cantiere non è chiuso.',
+      '', R.consuntivato || R.costo ? (diff >= 0 ? 'ok' : 'warn') : '');
+    h += kpi(R.costo ? pct(R.consuntivato / R.costo) : '—', 'Copertura dei costi', 'Quanta parte dei costi è già coperta dal consuntivato: 100% vuol dire pari, sopra 100% si guadagna.',
+      R.costo ? '<span class="g-prog"><i style="width:' + Math.min(100, R.consuntivato / R.costo * 100) + '%"></i></span>' : '');
+    h += kpi(giorni ? eur(R.costo / giorni) : '—', 'Costo medio al giorno', 'Costo totale diviso i giorni con almeno un rapportino: quanto costa una giornata di lavoro dell\'impresa.');
+    h += kpi(qty(R.ore / 8), 'Giornate-uomo', 'Ore lavorate divise per 8: quante giornate piene di un operaio sono state impiegate.', giorni ? esc(qty(R.ore / giorni) + ' h medie al giorno') : '');
+    h += '</div>';
+
+    /* confronto per cantiere: costi, consuntivato, contratto */
+    var conf = G.cantieri.map(function (c) {
+      var x = riepilogo(function (r) { return r.cantiere_id === c.id && nelPeriodo(r.data, p); });
+      return { c: c, costo: x.costo, cons: x.consuntivato };
+    }).filter(function (o) { return o.costo || o.cons; }).sort(function (a, b) { return (b.costo + b.cons) - (a.costo + a.cons); });
+    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Costi e consuntivato per cantiere</h2><p class="g-kpi-m">Per ogni cantiere, nel periodo: barra scura i costi, arancione il consuntivato; a destra la differenza.</p></div>';
+    if (!conf.length) h += '<p class="muted g-nodata">Nessun dato nel periodo.</p>';
+    else {
+      var mx = Math.max.apply(null, conf.map(function (o) { return Math.max(o.costo, o.cons); })) || 1;
+      h += '<ul class="g-vs">' + conf.slice(0, 10).map(function (o) {
+        var d = o.cons - o.costo;
+        return '<li><a href="#cantiere/' + esc(o.c.id) + '"><span class="g-vs-h"><b>' + esc(o.c.nome) + '</b><em class="' + (d >= 0 ? 'is-pos' : 'is-neg') + '">' + (d >= 0 ? '+' : '−') + esc(eur(Math.abs(d))) + '</em></span>' +
+          '<span class="g-vs-b"><i class="c" style="width:' + (o.costo / mx * 100) + '%"></i><small>Costi ' + esc(eur(o.costo)) + '</small></span>' +
+          '<span class="g-vs-b"><i class="k" style="width:' + (o.cons / mx * 100) + '%"></i><small>Consuntivato ' + esc(eur(o.cons)) + '</small></span></a></li>';
+      }).join('') + '</ul><ul class="g-legend g-legend--row"><li><i style="background:#143039"></i><span>Costi</span></li><li><i style="background:#FF680B"></i><span>Consuntivato</span></li></ul>';
+    }
+    h += '</section>';
+
+    /* produzione: quantità dei lavori svolti nel periodo */
+    var prod = {};
+    G.rapportini.forEach(function (r) { if (!nelPeriodo(r.data, p)) return; r.lavori.forEach(function (l) {
+      var k = chiaveLav(l), x = prod[k] || (prod[k] = { l: l.descrizione, u: l.unita, q: 0, n: 0 }); x.q += l.quantita || 0; x.n++; }); });
+    var prodL = Object.keys(prod).map(function (k) { return prod[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 8);
+    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Produzione del periodo</h2><p class="g-kpi-m">Quantità realizzate per ogni lavoro, sommando tutti i rapportini (es. m² di pavimento posati).</p></div>' +
+      (prodL.length ? '<ul class="g-prod">' + prodL.map(function (x) { return '<li><span>' + esc(x.l) + '<small>' + x.n + (x.n === 1 ? ' giornata' : ' giornate') + '</small></span><b>' + esc(qty(x.q)) + ' <small>' + esc(umLabel(x.u)) + '</small></b></li>'; }).join('') + '</ul>' : '<p class="muted g-nodata">Nessun lavoro nel periodo.</p>') + '</section>';
 
     h += '<h2 class="g-h2">Da tenere d\'occhio</h2><div class="g-kpis">';
     h += kpi(String(tutti.daConsuntivare), 'Lavori da consuntivare', 'Lavori scritti nei rapportini e non ancora inseriti in un consuntivo: lavoro fatto ma non ancora contabilizzato.',
