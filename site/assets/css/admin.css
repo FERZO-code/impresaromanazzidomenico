@@ -934,3 +934,5 @@ h2 { font-size: 1.6rem; }
 .g-loader-t { margin: 0; font: 800 1.25rem/1.2 "Manrope Variable", Manrope, sans-serif; letter-spacing: -.03em; }
 .g-loader-s { margin: 0; min-height: 1.4em; font-size: .9rem; color: #3a4448; }
 @media (prefers-reduced-motion: reduce) { .g-loader-tiles i { animation: none; background: #FF680B; } .g-loader { transition: none; } }
+/* home: "+ Rapportino di oggi" a tutta larghezza come le altre schede */
+.h-quick { justify-self: stretch; justify-content: center; min-height: 60px; padding: 0 20px; border-radius: 22px; font-size: 1.05rem; }
