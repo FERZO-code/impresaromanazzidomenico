@@ -1,0 +1,82 @@
+import { listaGestione, salvaGestione, eliminaGestione } from "./_lib/db.js";
+import { guard, risposta, idValido } from "./_lib/risposte.js";
+
+/* Gestionale cantieri: operai, cantieri (commesse), rapportini giornalieri
+   e consuntivi. Un solo responsabile li aggiorna dall'area riservata.
+   GET                              → { operai, cantieri, rapportini, consuntivi }
+   POST { salva:[record], elimina:[id] } → salva/elimina insieme (es. un consuntivo
+                                       e i rapportini i cui lavori vi entrano) */
+const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const num = (v) => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : null; };
+const data = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : "");
+const id = (v) => (idValido(v) ? v : crypto.randomUUID());
+const rif = (v) => (idValido(v) ? v : "");
+const lista = (v, max, fn) => (Array.isArray(v) ? v.slice(0, max).map(fn).filter(Boolean) : []);
+const uno = (v, ammessi) => (ammessi.includes(v) ? v : ammessi[0]);
+
+const SPESE = ["materiale", "trasporto", "noli", "subappalto", "smaltimento", "vitto", "altro"];
+const STATI_CANTIERE = ["attivo", "sospeso", "chiuso"];
+
+const PULISCI = {
+  operaio: (r) => ({
+    nome: str(r.nome, 120), mansione: str(r.mansione, 80), telefono: str(r.telefono, 40),
+    costo_orario: num(r.costo_orario), cantiere_id: rif(r.cantiere_id), attivo: r.attivo !== false, note: str(r.note, 1000),
+  }),
+  cantiere: (r) => ({
+    codice: str(r.codice, 30), nome: str(r.nome, 160), cliente_id: rif(r.cliente_id), cliente_nome: str(r.cliente_nome, 200),
+    indirizzo: str(r.indirizzo, 300), preventivo_id: rif(r.preventivo_id), importo_contratto: num(r.importo_contratto),
+    stato: uno(r.stato, STATI_CANTIERE), data_inizio: data(r.data_inizio), data_fine: data(r.data_fine), note: str(r.note, 2000),
+  }),
+  rapportino: (r) => ({
+    data: data(r.data) || new Date().toISOString().slice(0, 10), cantiere_id: rif(r.cantiere_id), meteo: str(r.meteo, 40),
+    ore: lista(r.ore, 60, (o) => (o && rif(o.operaio_id) && num(o.ore) > 0 ? { operaio_id: o.operaio_id, ore: Math.min(num(o.ore), 24) } : null)),
+    lavori: lista(r.lavori, 80, (l) => (l && str(l.descrizione, 300) ? {
+      id: id(l.id), descrizione: str(l.descrizione, 300), unita: str(l.unita, 12), quantita: num(l.quantita), consuntivo_id: rif(l.consuntivo_id),
+    } : null)),
+    spese: lista(r.spese, 60, (s) => (s && num(s.importo) ? { categoria: uno(s.categoria, SPESE), descrizione: str(s.descrizione, 200), importo: num(s.importo) } : null)),
+    note: str(r.note, 3000),
+  }),
+  consuntivo: (r) => ({
+    numero: str(r.numero, 30), data: data(r.data) || new Date().toISOString().slice(0, 10), cantiere_id: rif(r.cantiere_id),
+    titolo: str(r.titolo, 200), stato: uno(r.stato, ["bozza", "definitivo"]),
+    righe: lista(r.righe, 200, (g) => (g && str(g.descrizione, 300) ? {
+      id: id(g.id), descrizione: str(g.descrizione, 300), unita: str(g.unita, 12), quantita: num(g.quantita), prezzo_unitario: num(g.prezzo_unitario),
+      origini: lista(g.origini, 400, (o) => (o && rif(o.rapportino_id) && rif(o.lavoro_id) ? { rapportino_id: o.rapportino_id, lavoro_id: o.lavoro_id } : null)),
+    } : null)),
+    note: str(r.note, 3000),
+  }),
+};
+
+function pulisci(r) {
+  const fn = r && PULISCI[r.tipo];
+  if (!fn) return null;
+  const out = { id: id(r.id), tipo: r.tipo, ...fn(r), aggiornato: new Date().toISOString() };
+  if (r.tipo === "operaio" && !out.nome) return null;
+  if (r.tipo === "cantiere" && !out.nome) return null;
+  if ((r.tipo === "rapportino" || r.tipo === "consuntivo") && !out.cantiere_id) return null;
+  return out;
+}
+
+export async function GET(request) {
+  return (await guard(request)) || risposta(async () => {
+    const tutti = await listaGestione();
+    const per = (t) => tutti.filter((r) => r.tipo === t);
+    return Response.json({ operai: per("operaio"), cantieri: per("cantiere"), rapportini: per("rapportino"), consuntivi: per("consuntivo") });
+  });
+}
+
+export async function POST(request) {
+  const no = await guard(request);
+  if (no) return no;
+  const b = await request.json().catch(() => null);
+  if (!b) return Response.json({ errore: "Dati non leggibili." }, { status: 400 });
+  const grezzi = Array.isArray(b.salva) ? b.salva.slice(0, 500) : [];
+  const salva = grezzi.map(pulisci);
+  if (salva.some((r) => !r)) return Response.json({ errore: "Dati incompleti: controlla nome, cantiere e data." }, { status: 400 });
+  const elimina = (Array.isArray(b.elimina) ? b.elimina : []).filter(idValido).slice(0, 500);
+  return risposta(async () => {
+    await salvaGestione(salva);
+    await eliminaGestione(elimina);
+    return Response.json({ salvati: salva, eliminati: elimina });
+  });
+}

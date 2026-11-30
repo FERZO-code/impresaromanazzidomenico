@@ -586,6 +586,14 @@
     }
   }
 
+  /* Arrivo dal gestionale con "Crea conto PDF" di un consuntivo: /admin/?conto=1 */
+  if (new URLSearchParams(location.search).get('conto')) {
+    var dc = null;
+    try { dc = JSON.parse(sessionStorage.getItem('rd-conto') || 'null'); sessionStorage.removeItem('rd-conto'); } catch (e) { dc = null; }
+    history.replaceState(null, '', '/admin/');
+    if (dc && dc.voci && dc.voci.length) apriEditor(dc);
+  }
+
   /* ---------- archivio: salvataggio e riapertura dei documenti ---------- */
   function statoDoc(t, ok) { var el = $('#stato-doc'); el.textContent = t || ''; el.classList.toggle('ok', !!ok); }
   function salvaDocumento() {

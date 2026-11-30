@@ -34,6 +34,10 @@ async function db() {
       await sql`CREATE TABLE IF NOT EXISTS richieste (
         id text PRIMARY KEY, stato text NOT NULL DEFAULT 'nuova', dati jsonb NOT NULL,
         creato timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE TABLE IF NOT EXISTS gestione (
+        id text PRIMARY KEY, tipo text NOT NULL, cantiere_id text, data text, dati jsonb NOT NULL,
+        aggiornato timestamptz NOT NULL DEFAULT now())`;
+      await sql`CREATE INDEX IF NOT EXISTS gestione_tipo ON gestione (tipo)`;
     })().catch((e) => { pronto = null; throw e; });
   }
   await pronto;
@@ -41,7 +45,7 @@ async function db() {
 }
 
 /* ---------- memoria (solo prove locali) ---------- */
-const MEM = { clienti: new Map(), documenti: new Map(), richieste: new Map() };
+const MEM = { clienti: new Map(), documenti: new Map(), richieste: new Map(), gestione: new Map() };
 const mem = () => process.env.RD_DB_MEMORY && !URL_DB();
 
 /* ---------- clienti ---------- */
@@ -124,4 +128,28 @@ export async function eliminaRichiesta(id) {
   const s = await db();
   const r = await s`DELETE FROM richieste WHERE id = ${id} RETURNING id`;
   return r.length > 0;
+}
+
+/* ---------- gestionale: operai, cantieri, rapportini, consuntivi ----------
+   Un'unica tabella: tipo + record completo in jsonb. */
+export async function listaGestione() {
+  if (mem()) return [...MEM.gestione.values()];
+  const s = await db();
+  const rows = await s`SELECT dati FROM gestione ORDER BY data DESC NULLS LAST, aggiornato DESC`;
+  return rows.map((r) => r.dati);
+}
+export async function salvaGestione(lista) {
+  if (mem()) { lista.forEach((r) => MEM.gestione.set(r.id, r)); return; }
+  const s = await db();
+  const q = lista.map((r) => s`INSERT INTO gestione (id, tipo, cantiere_id, data, dati, aggiornato)
+      VALUES (${r.id}, ${r.tipo}, ${r.cantiere_id || null}, ${r.data || null}, ${JSON.stringify(r)}::jsonb, now())
+      ON CONFLICT (id) DO UPDATE SET tipo = EXCLUDED.tipo, cantiere_id = EXCLUDED.cantiere_id, data = EXCLUDED.data,
+        dati = EXCLUDED.dati, aggiornato = now()`);
+  if (q.length) await s.transaction(q);
+}
+export async function eliminaGestione(ids) {
+  if (mem()) { ids.forEach((id) => MEM.gestione.delete(id)); return; }
+  if (!ids.length) return;
+  const s = await db();
+  await s`DELETE FROM gestione WHERE id = ANY(${ids})`;
 }

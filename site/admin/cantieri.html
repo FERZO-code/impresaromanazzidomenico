@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Cantieri | Romanazzi Domenico</title>
+<link rel="icon" href="/assets/img/brand/logo-rd.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Cantieri RD">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#143039">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Barlow:wght@400;700&amp;display=swap">
+<link rel="stylesheet" href="/assets/css/admin.css?v=20">
+</head>
+<body class="g-body">
+<header class="a-bar">
+  <div class="a-bar-in">
+    <a class="a-brand" href="/admin/cantieri.html"><img src="/assets/img/brand/logo-rd.png" alt="" width="40" height="40"><span><b>Romanazzi Domenico</b><small>Gestione cantieri</small></span></a>
+    <nav class="a-nav" aria-label="Sezioni"><a href="/admin/cantieri.html" aria-current="page">Cantieri</a><a href="/admin/">Nuovo</a><a href="/admin/richieste.html">Richieste</a><a href="/admin/archivio.html">Archivio</a><a href="/admin/clienti.html">Clienti</a></nav>
+    <form method="post" action="/api/logout"><button class="btn btn--ghost-inv" type="submit">Esci</button></form>
+  </div>
+</header>
+
+<nav class="g-tabs" aria-label="Gestionale">
+  <a href="#dashboard" data-tab="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zm10 7h6V11h-6zM4 20h6v-4H4zm10-16v4h6V4z"/></svg><span>Dashboard</span></a>
+  <a href="#cantieri" data-tab="cantieri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg><span>Cantieri</span></a>
+  <a href="#rapportino" data-tab="rapportino" class="g-tab-main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Rapportino</span></a>
+  <a href="#lavori" data-tab="lavori"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Lavori</span></a>
+  <a href="#operai" data-tab="operai"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Operai</span></a>
+</nav>
+
+<main class="a-wrap g-wrap">
+  <p class="alert error" id="g-err" hidden role="alert"></p>
+  <div id="g-main" aria-live="polite"><p class="muted">Caricamento…</p></div>
+</main>
+
+<p class="g-toast" id="g-toast" role="status" hidden></p>
+<dialog class="edit-dlg" id="g-dlg" aria-labelledby="g-dlg-t"><form id="g-dlg-f" method="dialog" novalidate></form></dialog>
+
+<script src="/admin/rubrica.js?v=18"></script>
+<script src="/admin/gestionale.js?v=2"></script>
+</body>
+</html>
