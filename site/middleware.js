@@ -8,7 +8,7 @@ export const config = { matcher: ["/admin", "/admin/:path*"] };
 
 export default async function middleware(request) {
   const { pathname } = new URL(request.url);
-  if (pathname === "/admin/login.html") return next();
+  if (pathname === "/admin/login.html" || pathname.startsWith("/admin/login-app/")) return next(); // pagina di accesso e i suoi file
   if (await isLoggedIn(request)) {
     return next({ headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
   }

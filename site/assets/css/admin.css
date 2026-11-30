@@ -767,3 +767,40 @@ h2 { font-size: 1.6rem; }
   .g-body .a-bar-tab { left: calc(50% + var(--g-side) / 2); }
   .g-body .g-tabs::before { content: ""; position: absolute; top: 24px; left: 24px; width: 44px; height: 44px; border-radius: 12px; background: url("/assets/img/brand/logo-rd.png") center / cover; }
 }
+
+/* ---------- pagina di apertura dopo il login (home.html) ---------- */
+.h-body { padding-left: 0 !important; min-height: 100svh; }
+.h-wrap { max-width: 760px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 16px 40px; display: grid; gap: 14px; animation: g-in .4s ease both; }
+.h-top { display: flex; align-items: center; gap: 14px; color: #fff; margin-bottom: 10px; }
+.h-top img { width: 56px; height: 56px; border-radius: 16px; box-shadow: 0 8px 20px -8px rgb(0 0 0 / 50%); }
+.h-top > div { flex: 1; min-width: 0; }
+.h-k { margin: 0 0 4px; font-size: .88rem; color: rgb(255 255 255 / 85%); text-shadow: 0 1px 8px rgb(0 0 0 / 40%); }
+.h-top h1 { font: 780 clamp(28px, 6vw, 44px)/1.05 "Manrope Variable", Manrope, sans-serif; letter-spacing: -.055em; text-transform: none; text-shadow: 0 2px 18px rgb(0 0 0 / 35%); }
+.h-esci { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 35%); background: rgb(255 255 255 / 10%); color: #fff; font-weight: 750; cursor: pointer; backdrop-filter: blur(10px); }
+.h-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 18px; text-decoration: none; color: var(--gl-ink);
+  border: 1px solid var(--gl-rim); border-radius: 22px; background: linear-gradient(144deg, var(--gl-card-2), transparent 66%), var(--gl-card);
+  box-shadow: var(--g-sh); backdrop-filter: blur(14px) saturate(1.25); -webkit-backdrop-filter: blur(14px) saturate(1.25); transition: transform .15s, box-shadow .15s; }
+.h-card:hover { transform: translateY(-2px); box-shadow: 0 16px 36px -14px rgb(0 0 0 / 45%); }
+.h-ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: rgb(20 48 57 / 10%); }
+.h-ico svg { width: 26px; height: 26px; fill: none; stroke: #143039; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.h-txt b { display: block; font-size: 1.15rem; font-weight: 810; letter-spacing: -.02em; }
+.h-txt small { display: block; margin-top: 3px; color: var(--gl-muted); font-size: .88rem; line-height: 1.35; }
+.h-go { font-size: 1.5rem; }
+.h-card--main { padding: 24px 20px; color: #fff; border-color: rgb(196 238 231 / 35%);
+  background: radial-gradient(ellipse at 5% -20%, #2f6f7d, transparent 68%), linear-gradient(145deg, #1d4955, #0c232a); }
+.h-card--main .h-ico { background: #FF680B; width: 60px; height: 60px; }
+.h-card--main .h-ico svg { stroke: #14100d; }
+.h-card--main .h-txt b { font-size: 1.45rem; }
+.h-card--main .h-txt small { color: #cfe0e4; }
+.h-card--main .h-go { color: #FF8A3D; }
+.h-quick { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 999px; text-decoration: none; font-weight: 790;
+  background: #FF680B; color: #14100d; box-shadow: 0 8px 20px -8px rgb(255 104 11 / 80%); }
+.h-quick span { font-size: 1.3rem; line-height: 1; }
+.h-grid { display: grid; gap: 12px; margin-top: 6px; }
+@media (min-width: 640px) { .h-grid { grid-template-columns: 1fr 1fr; } .h-grid .h-card { grid-template-columns: auto 1fr; } }
+@media (max-width: 639.98px) { .h-grid .h-card { grid-template-columns: auto 1fr; } }
+
+/* ---------- login (React, base login-3) ---------- */
+.l-body { padding-left: 0 !important; }
+.l-body .a-bar { display: none; }
+.l-body .login { min-height: 100svh; }

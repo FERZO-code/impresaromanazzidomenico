@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* token shadcn con la palette RD: petrolio #143039, arancione #FF680B */
+.rd-login {
+  --background: 40 20% 96%; --foreground: 200 15% 13%;
+  --card: 40 33% 98%; --card-foreground: 200 15% 13%;
+  --primary: 195 48% 15%; --primary-foreground: 40 60% 98%;
+  --secondary: 40 15% 92%; --secondary-foreground: 200 15% 13%;
+  --muted: 40 15% 92%; --muted-foreground: 198 10% 36%;
+  --accent: 24 100% 52%; --accent-foreground: 20 20% 7%;
+  --destructive: 3 71% 41%;
+  --border: 195 20% 84%; --input: 195 20% 80%; --ring: 24 100% 52%;
+  font-family: "Manrope Variable", Manrope, system-ui, sans-serif;
+  color: hsl(var(--foreground));
+  -webkit-font-smoothing: antialiased;
+}
+/* reset a specificità zero (:where) così le classi Tailwind vincono sempre */
+:where(.rd-login) *, :where(.rd-login) *::before, :where(.rd-login) *::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: hsl(var(--border)); }
+:where(.rd-login) :where(p) { margin: 0; }
+:where(.rd-login) :where(button, input) { font: inherit; color: inherit; margin: 0; background: transparent; }
+:where(.rd-login) :where(button) { cursor: pointer; }
+:where(.rd-login) :where(a) { color: inherit; }
+/* il titolo non deve prendere lo stile maiuscolo dell'area riservata */
+.rd-login h1 { margin: 0; font-family: inherit; text-transform: none; letter-spacing: -.03em; line-height: 1.15; }

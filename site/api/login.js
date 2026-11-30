@@ -11,6 +11,6 @@ export async function POST(request) {
   }
   return new Response(null, {
     status: 303,
-    headers: { Location: "/admin/", "Set-Cookie": sessionCookie(await createToken(), MAX_AGE) },
+    headers: { Location: "/admin/home.html", "Set-Cookie": sessionCookie(await createToken(), MAX_AGE) },
   });
 }

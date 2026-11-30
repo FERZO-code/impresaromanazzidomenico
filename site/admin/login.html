@@ -15,15 +15,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Barlow:wght@400;700&amp;display=swap">
-<link rel="stylesheet" href="/assets/css/admin.css?v=36">
+<link rel="stylesheet" href="/assets/css/admin.css?v=38">
+<link rel="stylesheet" href="/admin/login-app/rd-login.css?v=3">
 </head>
-<body>
+<body class="g-body l-body">
 <header class="a-bar">
   <div class="a-bar-in">
     <a class="a-brand" href="/"><img src="/assets/img/brand/logo-rd.png" alt="" width="40" height="40"><span><b>Romanazzi Domenico</b><small>Area riservata</small></span></a>
   </div>
 </header>
-<main class="login">
+<main class="login" id="rd-login">
   <form class="tile" method="post" action="/api/login">
     <div>
       <p class="label">Area riservata</p>
@@ -42,5 +43,6 @@
   if (q.has('errore')) document.getElementById('msg-errore').hidden = false;
   if (q.has('uscito')) document.getElementById('msg-uscito').hidden = false;
 </script>
+<script src="/admin/login-app/rd-login.js?v=3"></script>
 </body>
 </html>
