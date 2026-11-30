@@ -726,3 +726,27 @@ h2 { font-size: 1.6rem; }
 .g-dash.a-bar-on .a-bar-tab { opacity: 0; pointer-events: none; }
 @media (hover: hover) { .g-dash .a-bar-tab { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .g-dash .a-bar { transition: none; } }
+
+/* ---------- header: menu a tendina sul telefono ---------- */
+.a-menu { display: contents; }
+.a-menu-btn { display: none; }
+@media (max-width: 700px) {
+  .a-bar-in { flex-wrap: nowrap; position: relative; }
+  .a-menu-btn { display: grid; align-content: center; justify-items: center; gap: 5px; width: 46px; height: 46px; flex: none; padding: 0; border: 1px solid rgb(255 255 255 / 25%); border-radius: 14px; background: rgb(255 255 255 / 8%); cursor: pointer; }
+  .a-menu-btn span { display: block; width: 20px; height: 2px; border-radius: 2px; background: #fff; transition: transform .25s, opacity .2s; }
+  .a-menu-btn[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .a-menu-btn[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+  .a-menu-btn[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  .a-menu { display: none; position: absolute; z-index: 30; top: calc(100% + 6px); left: 12px; right: 12px; padding: 8px; border-radius: 20px;
+    background: rgb(14 34 41 / 92%); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid rgb(255 255 255 / 14%); box-shadow: 0 24px 48px -16px rgb(0 0 0 / 60%); animation: a-menu-in .2s ease both; }
+  .a-menu.is-open { display: grid; gap: 4px; }
+  .a-menu .a-nav { order: 0; width: auto; display: grid; gap: 2px; overflow: visible; }
+  .a-menu .a-nav a { text-align: left; padding: 14px 16px; border: 0; border-radius: 14px; font-size: .9rem; color: #E6ECEE; }
+  .a-menu .a-nav a[aria-current="page"] { background: rgb(255 104 11 / 18%); color: #fff; box-shadow: inset 3px 0 0 #FF680B; }
+  .a-menu form { border-top: 1px solid rgb(255 255 255 / 12%); padding-top: 8px; margin-top: 4px; }
+  .a-menu form .btn { width: 100%; min-height: 48px; justify-content: flex-start; padding: 0 16px; border-radius: 14px; }
+  .a-brand > span { display: block; }
+}
+@keyframes a-menu-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .a-menu { animation: none; } }

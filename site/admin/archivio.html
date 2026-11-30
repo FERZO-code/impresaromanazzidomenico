@@ -15,14 +15,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Barlow:wght@400;700&amp;display=swap">
-<link rel="stylesheet" href="/assets/css/admin.css?v=33">
+<link rel="stylesheet" href="/assets/css/admin.css?v=34">
 </head>
 <body>
 <header class="a-bar">
   <div class="a-bar-in">
     <a class="a-brand" href="/admin/"><img src="/assets/img/brand/logo-rd.png" alt="" width="40" height="40"><span><b>Romanazzi Domenico</b><small>Archivio</small></span></a>
+    <button class="a-menu-btn" type="button" aria-expanded="false" aria-controls="a-menu" aria-label="Menu" onclick="var o=this.getAttribute('aria-expanded')!=='true';this.setAttribute('aria-expanded',o);document.getElementById('a-menu').classList.toggle('is-open',o)"><span></span><span></span><span></span></button>
+    <div class="a-menu" id="a-menu">
     <nav class="a-nav" aria-label="Sezioni"><a href="/admin/cantieri.html">Cantieri</a><a href="/admin/" aria-current="page">Preventivi</a><a href="/admin/clienti.html">Clienti</a></nav>
     <form method="post" action="/api/logout"><button class="btn btn--ghost-inv" type="submit">Esci</button></form>
+    </div>
   </div>
 </header>
 <nav class="a-sub" aria-label="Preventivi"><div class="a-sub-in"><a href="/admin/">Nuovo</a><a href="/admin/richieste.html">Richieste</a><a href="/admin/archivio.html" aria-current="page">Archivio</a></div></nav>
