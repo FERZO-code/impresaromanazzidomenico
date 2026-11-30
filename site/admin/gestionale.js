@@ -111,6 +111,44 @@
       (extra ? '<p class="g-kpi-x">' + extra + '</p>' : '') + '<p class="g-kpi-m">' + esc(significato) + '</p></article>';
   }
 
+
+  /* ---------- grafici (SVG senza librerie) ---------- */
+  var PAL = ['#143039', '#FF680B', '#3E8A99', '#F4B183', '#7A9EA6', '#B94400', '#C9D3D5', '#1F6B3A'];
+  /* ciambella: segmenti in proporzione, totale al centro, legenda con percentuali */
+  function torta(righe, fmt, centro) {
+    righe = righe.filter(function (r) { return r.v > 0; });
+    if (!righe.length) return '<p class="muted g-nodata">Nessun dato nel periodo.</p>';
+    if (righe.length > 6) { var resto = righe.slice(5).reduce(function (s, r) { return s + r.v; }, 0); righe = righe.slice(0, 5).concat([{ l: 'Altro', v: resto }]); }
+    var tot = righe.reduce(function (s, r) { return s + r.v; }, 0), C = 2 * Math.PI * 42, off = 0;
+    var seg = righe.map(function (r, i) {
+      var len = r.v / tot * C, gap = righe.length > 1 ? Math.min(2, len / 3) : 0;
+      var out = '<circle r="42" cx="60" cy="60" fill="none" stroke="' + PAL[i % PAL.length] + '" stroke-width="16" stroke-dasharray="' + (len - gap).toFixed(2) + ' ' + C.toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '"><title>' + esc(r.l + ': ' + fmt(r.v)) + '</title></circle>';
+      off += len; return out;
+    }).join('');
+    return '<div class="g-pie"><svg viewBox="0 0 120 120" role="img" aria-label="' + esc(righe.map(function (r) { return r.l + ' ' + Math.round(r.v / tot * 100) + '%'; }).join(', ')) + '">' +
+      '<circle r="42" cx="60" cy="60" fill="none" stroke="var(--g-track)" stroke-width="16"/><g transform="rotate(-90 60 60)">' + seg + '</g>' +
+      '<text x="60" y="58" text-anchor="middle" class="g-pie-v">' + esc(fmt(tot)) + '</text><text x="60" y="72" text-anchor="middle" class="g-pie-l">' + esc(centro || 'totale') + '</text></svg>' +
+      '<ul class="g-legend">' + righe.map(function (r, i) {
+        return '<li><i style="background:' + PAL[i % PAL.length] + '"></i><span>' + esc(r.l) + '</span><b>' + Math.round(r.v / tot * 100) + '%</b><small>' + esc(fmt(r.v)) + '</small></li>'; }).join('') + '</ul></div>';
+  }
+  /* andamento: colonne impilate manodopera + spese per giorno (o per mese sull'anno) */
+  function andamento(p) {
+    var perMese = !p.da || (new Date(p.a) - new Date(p.da)) / 864e5 > 62, b = {};
+    G.rapportini.forEach(function (r) {
+      if (!nelPeriodo(r.data, p)) return;
+      var k = perMese ? r.data.slice(0, 7) : r.data, x = b[k] || (b[k] = { m: 0, s: 0 });
+      r.ore.forEach(function (o) { var c = costoOre(o); if (c != null) x.m += c; });
+      r.spese.forEach(function (s) { x.s += s.importo; });
+    });
+    var keys = Object.keys(b).sort().slice(-31);
+    if (!keys.length) return '<p class="muted g-nodata">Nessun rapportino nel periodo.</p>';
+    var max = Math.max.apply(null, keys.map(function (k) { return b[k].m + b[k].s; })) || 1;
+    return '<div class="g-trend" style="--n:' + keys.length + '">' + keys.map(function (k) {
+      var x = b[k], lab = perMese ? new Date(k + '-15').toLocaleDateString('it-IT', { month: 'short' }) : String(+k.slice(8));
+      return '<div class="g-col" title="' + esc((perMese ? lab : gg(k)) + ' · manodopera ' + eur(x.m) + ' · spese ' + eur(x.s)) + '"><span class="g-col-b"><i class="s" style="height:' + (x.s / max * 100) + '%"></i><i class="m" style="height:' + (x.m / max * 100) + '%"></i></span><small>' + esc(lab) + '</small></div>';
+    }).join('') + '</div><ul class="g-legend g-legend--row"><li><i style="background:#143039"></i><span>Manodopera</span></li><li><i style="background:#FF680B"></i><span>Spese</span></li></ul>';
+  }
+
   /* ================= DASHBOARD ================= */
   var PERIODI = [['mese', 'Questo mese'], ['scorso', 'Mese scorso'], ['30', 'Ultimi 30 giorni'], ['anno', "Quest'anno"], ['tutto', 'Sempre']];
   var periodo = (function () { try { return localStorage.getItem('rd-g-periodo') || 'mese'; } catch (e) { return 'mese'; } })();
@@ -148,10 +186,11 @@
     var mancanti = giorniMancanti();
     var oggiFatto = G.rapportini.some(function (r) { return r.data === oggi(); });
 
-    var h = testa('Gestionale', 'Dashboard.', '<a class="btn btn--flare g-hide-m" href="#rapportino">+ Rapportino</a>');
-    h += '<a class="g-today' + (oggiFatto ? ' is-ok' : '') + '" href="#rapportino"><span><b>' + (oggiFatto ? 'Rapportino di oggi inserito' : 'Rapportino di oggi') + '</b><small>' +
-      esc(gg(oggi(), true)) + (oggiFatto ? ' · tocca per aggiungerne un altro' : ' · ore, lavori e spese della giornata') + '</small></span><i aria-hidden="true">' + (oggiFatto ? '✓' : '+') + '</i></a>';
-    h += '<div class="g-seg" role="group" aria-label="Periodo">' + PERIODI.map(function (x) { return '<button type="button" data-periodo="' + x[0] + '" aria-pressed="' + (x[0] === periodo) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+    var ora = new Date().getHours(), saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera';
+    var h = '<section class="g-hero"><div class="g-hero-top"><div><p class="g-hero-k">' + esc(saluto) + ' · ' + esc(gg(oggi(), true)) + '</p><h1>Dashboard</h1></div>' +
+      '<a class="g-hero-cta' + (oggiFatto ? ' is-ok' : '') + '" href="#rapportino"><i aria-hidden="true">' + (oggiFatto ? '✓' : '+') + '</i><span><b>' + (oggiFatto ? 'Rapportino inserito' : 'Rapportino di oggi') + '</b><small>' + (oggiFatto ? 'Aggiungine un altro' : 'Ore, lavori e spese') + '</small></span></a></div>' +
+      '<div class="g-hero-nums"><div><small>Costo del periodo</small><b>' + esc(eur(R.costo)) + '</b></div><div><small>Ore lavorate</small><b>' + esc(qty(R.ore)) + ' h</b></div><div><small>Consuntivato</small><b>' + esc(eur(R.consuntivato)) + '</b></div><div><small>Cantieri attivi</small><b>' + attivi.length + '</b></div></div></section>';
+    h += '<div class="g-seg g-seg--pill" role="group" aria-label="Periodo">' + PERIODI.map(function (x) { return '<button type="button" data-periodo="' + x[0] + '" aria-pressed="' + (x[0] === periodo) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
 
     h += '<h2 class="g-h2">Il periodo</h2><div class="g-kpis">';
     h += kpi(String(attivi.length), 'Cantieri attivi', 'Commesse aperte su cui si sta lavorando adesso (non sospese né chiuse).', G.cantieri.length ? esc(G.cantieri.length + ' in totale') : '');
@@ -183,10 +222,12 @@
     var perCat = Object.keys(R.perCat).map(function (k) { return { l: speseLabel(k), v: R.perCat[k] }; }).sort(function (a, b) { return b.v - a.v; });
     var perOp = Object.keys(R.perOperaio).map(function (k) { var o = operaio(k); return { l: o ? o.nome : 'Operaio eliminato', v: R.perOperaio[k] }; }).sort(function (a, b) { return b.v - a.v; });
     var perCant = G.cantieri.map(function (c) { var x = riepilogo(function (r) { return r.cantiere_id === c.id && nelPeriodo(r.data, p); }); return { l: c.nome, v: x.costo }; }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; });
-    h += '<div class="g-cols">';
-    h += '<section class="g-box"><h2 class="g-h3">Costi per cantiere</h2><p class="g-kpi-m">Manodopera + spese del periodo: dove vanno i soldi.</p>' + barre(perCant.slice(0, 8), eur) + '</section>';
-    h += '<section class="g-box"><h2 class="g-h3">Ore per operaio</h2><p class="g-kpi-m">Ore registrate nel periodo da ciascun operaio.</p>' + barre(perOp, function (v) { return qty(v) + ' h'; }) + '</section>';
-    h += '<section class="g-box"><h2 class="g-h3">Spese per categoria</h2><p class="g-kpi-m">Come si dividono le spese del periodo.</p>' + barre(perCat, eur) + '</section>';
+    h += '<div class="g-charts">';
+    h += '<section class="g-box g-chart g-chart--wide"><div class="g-chart-h"><h2 class="g-h3">Andamento dei costi</h2><p class="g-kpi-m">Quanto si spende giorno per giorno (mese per mese sui periodi lunghi): colonna scura la manodopera, arancione le spese.</p></div>' + andamento(p) + '</section>';
+    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Composizione dei costi</h2><p class="g-kpi-m">Quanto pesano manodopera e spese sul costo totale del periodo.</p></div>' + torta([{ l: 'Manodopera', v: R.manodopera }].concat(perCat), eur, 'costo totale') + '</section>';
+    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Costi per cantiere</h2><p class="g-kpi-m">Dove vanno i soldi: manodopera + spese di ogni cantiere.</p></div>' + torta(perCant, eur, 'su ' + perCant.length + (perCant.length === 1 ? ' cantiere' : ' cantieri')) + '</section>';
+    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Ore per operaio</h2><p class="g-kpi-m">Come si dividono le ore lavorate nel periodo.</p></div>' + torta(perOp, function (v) { return qty(v) + ' h'; }, 'ore totali') + '</section>';
+    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Spese per categoria</h2><p class="g-kpi-m">Materiale, trasporti, noli e il resto.</p></div>' + torta(perCat, eur, 'spese') + '</section>';
     h += '</div>';
 
     /* ultimi rapportini */
@@ -331,73 +372,96 @@
     });
   }
 
-  /* ================= RAPPORTINO ================= */
-  var bozza = null; // rapportino in modifica
-  function nuovoRapportino(cid) {
-    var c = cid || (function () { try { return localStorage.getItem('rd-g-ultimo-cantiere') || ''; } catch (e) { return ''; } })();
-    if (c && !cantiere(c)) c = '';
-    if (!c) { var att = G.cantieri.filter(function (x) { return x.stato === 'attivo'; }); if (att.length === 1) c = att[0].id; }
-    return { tipo: 'rapportino', data: oggi(), cantiere_id: c, meteo: '', ore: [], lavori: [], spese: [], note: '' };
+  /* ================= RAPPORTINO =================
+     Un rapportino è la giornata: può contenere più cantieri (blocchi), perché
+     gli operai possono essere in posti diversi. Si salva un record per cantiere. */
+  var bozza = null; // { data, meteo, blocchi: [{id?, cantiere_id, ore, lavori, spese, note}], rimossi: [id] }
+  var ultimoCantiere = function () { try { return localStorage.getItem('rd-g-ultimo-cantiere') || ''; } catch (e) { return ''; } };
+  function nuovoBlocco(cid, esclusi) {
+    var c = cid && cantiere(cid) ? cid : '';
+    if (!c) {
+      var att = G.cantieri.filter(function (x) { return x.stato === 'attivo' && (esclusi || []).indexOf(x.id) < 0; });
+      var u = ultimoCantiere();
+      c = att.some(function (x) { return x.id === u; }) ? u : (att.length === 1 ? att[0].id : '');
+    }
+    return { cantiere_id: c, ore: [], lavori: [], spese: [], note: '' };
   }
   function vistaRapportino(id, cid) {
-    if (id) { var r = byId(G.rapportini, id); if (!r) { main.innerHTML = vuoto('Rapportino non trovato', 'Forse è stato eliminato.', '<a class="btn" href="#dashboard">Dashboard</a>'); return; } bozza = JSON.parse(JSON.stringify(r)); }
-    else bozza = nuovoRapportino(cid);
     if (!G.cantieri.length) { main.innerHTML = testa('Rapportino', 'Prima un cantiere.') + vuoto('Nessun cantiere', 'Il rapportino si collega a un cantiere: creane uno, poi torna qui.', '<a class="btn btn--flare" href="#cantiere/nuovo">+ Nuovo cantiere</a>'); return; }
+    if (id) {
+      var r = byId(G.rapportini, id);
+      if (!r) { main.innerHTML = vuoto('Rapportino non trovato', 'Forse è stato eliminato.', '<a class="btn" href="#dashboard">Dashboard</a>'); return; }
+      /* si apre tutta la giornata: tutti i cantieri di quella data */
+      var stessi = G.rapportini.filter(function (x) { return x.data === r.data; }).sort(function (a, b) { return a.id === id ? -1 : b.id === id ? 1 : 0; });
+      bozza = { data: r.data, meteo: r.meteo || '', esistente: true, rimossi: [], blocchi: JSON.parse(JSON.stringify(stessi)) };
+    } else bozza = { data: oggi(), meteo: '', rimossi: [], blocchi: [nuovoBlocco(cid)] };
     disegnaRapportino();
   }
   function disegnaRapportino() {
-    var r = bozza, id = r.id;
-    var h = '<a class="g-back" href="' + (r.cantiere_id ? '#cantiere/' + esc(r.cantiere_id) + '/rapportini' : '#dashboard') + '">← Indietro</a>';
-    h += testa(id ? 'Modifica rapportino' : 'Rapportino giornaliero', gg(r.data, true));
+    var R = bozza, h = '<a class="g-back" href="#dashboard">← Indietro</a>';
+    h += testa(R.esistente ? 'Modifica rapportino' : 'Rapportino giornaliero', gg(R.data, true));
     h += '<form id="rap" class="g-form" novalidate>';
-    h += '<section class="g-box"><div class="grid grid-2">' + campo('Data', '<input type="date" name="data" value="' + esc(r.data) + '" required>') +
-      campo('Cantiere', '<select name="cantiere_id" required>' + opzCantieri(r.cantiere_id, true) + '</select>') + '</div>' +
-      '<div class="g-meteo" role="group" aria-label="Meteo">' + ['Sereno', 'Nuvoloso', 'Pioggia', 'Vento', 'Freddo'].map(function (m) { return '<button type="button" data-meteo="' + m + '" aria-pressed="' + (r.meteo === m) + '">' + m + '</button>'; }).join('') + '</div></section>';
+    h += '<section class="g-box">' + campo('Data', '<input type="date" name="data" value="' + esc(R.data) + '" required>') +
+      '<div class="g-meteo" role="group" aria-label="Meteo">' + ['Sereno', 'Nuvoloso', 'Pioggia', 'Vento', 'Freddo'].map(function (m) { return '<button type="button" data-meteo="' + m + '" aria-pressed="' + (R.meteo === m) + '">' + m + '</button>'; }).join('') + '</div></section>';
 
-    /* ore */
-    var tot = r.ore.reduce(function (s, o) { return s + o.ore; }, 0);
-    h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Ore operai</h2><b class="g-tot">' + qty(tot) + ' h</b></div>';
-    if (!G.operai.length) h += '<p class="muted">Nessun operaio in elenco. <a href="#operai">Aggiungili qui</a>.</p>';
-    else {
-      var squadra = G.operai.filter(function (o) { return o.attivo; }).sort(function (a, b) {
-        var pa = a.cantiere_id === r.cantiere_id ? 0 : 1, pb = b.cantiere_id === r.cantiere_id ? 0 : 1; return pa - pb || a.nome.localeCompare(b.nome, 'it'); });
-      r.ore.forEach(function (o) { if (!squadra.some(function (x) { return x.id === o.operaio_id; })) { var op = operaio(o.operaio_id); if (op) squadra.push(op); } });
-      h += '<ul class="g-ore">' + squadra.map(function (o) {
-        var riga = r.ore.filter(function (x) { return x.operaio_id === o.id; })[0];
-        return '<li class="' + (riga ? 'is-on' : '') + '"><button type="button" class="g-ore-n" data-op="' + esc(o.id) + '" aria-pressed="' + !!riga + '"><b>' + esc(o.nome) + '</b><small>' +
-          esc(o.cantiere_id === r.cantiere_id && r.cantiere_id ? 'Assegnato a questo cantiere' : (o.cantiere_id ? nomeCantiere(o.cantiere_id) : (o.mansione || 'Non assegnato'))) + '</small></button>' +
-          (riga ? '<span class="g-step"><button type="button" data-ore="-0.5" data-op="' + esc(o.id) + '" aria-label="Mezz\'ora in meno">−</button><input inputmode="decimal" data-ore-in="' + esc(o.id) + '" value="' + esc(qty(riga.ore)) + '" aria-label="Ore di ' + esc(o.nome) + '"><button type="button" data-ore="0.5" data-op="' + esc(o.id) + '" aria-label="Mezz\'ora in più">+</button></span>' : '<span class="g-ore-add">Aggiungi</span>') + '</li>';
-      }).join('') + '</ul>';
-      if (!id) h += '<button type="button" class="g-link" data-act="come-ieri">Copia gli operai dall\'ultimo rapportino di questo cantiere</button>';
-    }
-    h += '</section>';
+    /* ore già assegnate per operaio, su tutti i cantieri della giornata */
+    var oreGiorno = {};
+    R.blocchi.forEach(function (b, bi) { b.ore.forEach(function (o) { (oreGiorno[o.operaio_id] = oreGiorno[o.operaio_id] || []).push({ bi: bi, ore: o.ore }); }); });
 
-    /* lavori */
-    var suggeriti = {};
-    G.rapportini.forEach(function (x) { if (x.cantiere_id === r.cantiere_id) x.lavori.forEach(function (l) { suggeriti[l.descrizione] = l.unita; }); });
-    G.consuntivi.forEach(function (x) { if (x.cantiere_id === r.cantiere_id) x.righe.forEach(function (l) { suggeriti[l.descrizione] = l.unita; }); });
-    var pv = cantiere(r.cantiere_id);
-    h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Lavori svolti</h2><small class="muted">con le quantità</small></div><ul class="g-righe" id="lavori">' +
-      r.lavori.map(function (l, i) {
-        return '<li data-i="' + i + '"><input class="g-desc" data-l="descrizione" value="' + esc(l.descrizione) + '" list="g-sugg" placeholder="Es. Posa pavimento gres 60×60" aria-label="Lavoro svolto"' + (l.consuntivo_id ? ' readonly' : '') + '>' +
-          '<span class="g-qu"><input inputmode="decimal" data-l="quantita" value="' + esc(l.quantita == null ? '' : qty(l.quantita)) + '" placeholder="Q.tà" aria-label="Quantità"' + (l.consuntivo_id ? ' readonly' : '') + '>' +
-          '<select data-l="unita" aria-label="Unità di misura"' + (l.consuntivo_id ? ' disabled' : '') + '>' + opzioni(UNITA, l.unita || 'mq') + '</select>' +
-          (l.consuntivo_id ? '<em class="g-badge-ok" title="Già in un consuntivo">✓ cons.</em>' : '<button type="button" class="del" data-del-l="' + i + '" aria-label="Rimuovi lavoro">×</button>') + '</span></li>';
-      }).join('') + '</ul><datalist id="g-sugg">' + Object.keys(suggeriti).map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
-      '<button type="button" class="btn g-add" data-act="add-lavoro">+ Lavoro</button>' + (pv && pv.preventivo_id ? '<button type="button" class="g-link" data-act="voci-preventivo">Scegli dalle voci del preventivo</button>' : '') + '</section>';
+    R.blocchi.forEach(function (b, bi) {
+      var pre = ' data-b="' + bi + '"';
+      h += '<div class="g-blocco"' + pre + '><div class="g-blocco-h"><span class="g-blocco-n">' + (bi + 1) + '</span>' +
+        campo('Cantiere', '<select data-campo="cantiere_id"' + pre + ' required>' + opzCantieri(b.cantiere_id, true) + '</select>') +
+        (R.blocchi.length > 1 ? '<button type="button" class="del" data-del-b="' + bi + '" aria-label="Togli questo cantiere dal rapportino">×</button>' : '') + '</div>';
 
-    /* spese */
-    var totS = r.spese.reduce(function (s, x) { return s + (x.importo || 0); }, 0);
-    h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Spese</h2><b class="g-tot">' + eur(totS) + '</b></div><ul class="g-righe" id="spese">' +
-      r.spese.map(function (s, i) {
-        return '<li data-i="' + i + '"><span class="g-qu"><select data-s="categoria" aria-label="Categoria">' + opzioni(SPESE, s.categoria) + '</select>' +
-          '<input inputmode="decimal" data-s="importo" value="' + esc(s.importo == null ? '' : decimale(s.importo)) + '" placeholder="€" aria-label="Importo €">' +
-          '<button type="button" class="del" data-del-s="' + i + '" aria-label="Rimuovi spesa">×</button></span>' +
-          '<input class="g-desc" data-s="descrizione" value="' + esc(s.descrizione) + '" placeholder="Descrizione (es. 20 sacchi colla, fornitore)" aria-label="Descrizione spesa"></li>';
-      }).join('') + '</ul><div class="g-quick">' + SPESE.slice(0, 4).map(function (s) { return '<button type="button" class="btn g-add" data-add-spesa="' + s[0] + '">+ ' + esc(s[1].split(' ')[0]) + '</button>'; }).join('') + '<button type="button" class="btn g-add" data-add-spesa="altro">+ Altro</button></div></section>';
+      /* ore */
+      var tot = b.ore.reduce(function (s, o) { return s + o.ore; }, 0);
+      h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Ore operai</h2><b class="g-tot">' + qty(tot) + ' h</b></div>';
+      if (!G.operai.length) h += '<p class="muted">Nessun operaio in elenco. <a href="#operai">Aggiungili qui</a>.</p>';
+      else {
+        var squadra = G.operai.filter(function (o) { return o.attivo; }).sort(function (a, c) {
+          var pa = a.cantiere_id === b.cantiere_id ? 0 : 1, pc = c.cantiere_id === b.cantiere_id ? 0 : 1; return pa - pc || a.nome.localeCompare(c.nome, 'it'); });
+        b.ore.forEach(function (o) { if (!squadra.some(function (x) { return x.id === o.operaio_id; })) { var op = operaio(o.operaio_id); if (op) squadra.push(op); } });
+        h += '<ul class="g-ore">' + squadra.map(function (o) {
+          var riga = b.ore.filter(function (x) { return x.operaio_id === o.id; })[0];
+          var altrove = (oreGiorno[o.id] || []).filter(function (x) { return x.bi !== bi; });
+          var nota = altrove.length ? 'Oggi anche su ' + altrove.map(function (x) { var c = cantiere(R.blocchi[x.bi].cantiere_id); return (c ? c.nome : 'altro cantiere') + ' (' + qty(x.ore) + ' h)'; }).join(', ')
+            : (o.cantiere_id === b.cantiere_id && b.cantiere_id ? 'Assegnato a questo cantiere' : (o.cantiere_id ? nomeCantiere(o.cantiere_id) : (o.mansione || 'Non assegnato')));
+          return '<li class="' + (riga ? 'is-on' : '') + (altrove.length ? ' is-altrove' : '') + '"><button type="button" class="g-ore-n" data-op="' + esc(o.id) + '"' + pre + ' aria-pressed="' + !!riga + '"><b>' + esc(o.nome) + '</b><small>' + esc(nota) + '</small></button>' +
+            (riga ? '<span class="g-step"><button type="button" data-ore="-0.5" data-op="' + esc(o.id) + '"' + pre + ' aria-label="Mezz\'ora in meno">−</button><input inputmode="decimal" data-ore-in="' + esc(o.id) + '"' + pre + ' value="' + esc(qty(riga.ore)) + '" aria-label="Ore di ' + esc(o.nome) + '"><button type="button" data-ore="0.5" data-op="' + esc(o.id) + '"' + pre + ' aria-label="Mezz\'ora in più">+</button></span>' : '<span class="g-ore-add">Aggiungi</span>') + '</li>';
+        }).join('') + '</ul>';
+        if (!b.id) h += '<button type="button" class="g-link" data-act="come-ieri"' + pre + '>Copia gli operai dall\'ultimo rapportino di questo cantiere</button>';
+      }
+      h += '</section>';
 
-    h += '<section class="g-box">' + campo('Note della giornata', '<textarea name="note" placeholder="Imprevisti, materiale da ordinare, accordi con il cliente…">' + esc(r.note) + '</textarea>') + '</section>';
-    h += '<div class="g-save"><button class="btn btn--flare" type="submit">Salva rapportino</button>' + (id ? '<button class="btn danger" type="button" data-act="elimina-rap">Elimina</button>' : '') + '</div>';
+      /* lavori */
+      var suggeriti = {};
+      G.rapportini.forEach(function (x) { if (x.cantiere_id === b.cantiere_id) x.lavori.forEach(function (l) { suggeriti[l.descrizione] = 1; }); });
+      G.consuntivi.forEach(function (x) { if (x.cantiere_id === b.cantiere_id) x.righe.forEach(function (l) { suggeriti[l.descrizione] = 1; }); });
+      var pv = cantiere(b.cantiere_id);
+      h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Lavori svolti</h2><small class="muted">con le quantità</small></div><ul class="g-righe" data-lavori="' + bi + '">' +
+        b.lavori.map(function (l, i) {
+          return '<li data-i="' + i + '"><input class="g-desc" data-l="descrizione" value="' + esc(l.descrizione) + '" list="g-sugg-' + bi + '" placeholder="Es. Posa pavimento gres 60×60" aria-label="Lavoro svolto"' + (l.consuntivo_id ? ' readonly' : '') + '>' +
+            '<span class="g-qu"><input inputmode="decimal" data-l="quantita" value="' + esc(l.quantita == null ? '' : qty(l.quantita)) + '" placeholder="Q.tà" aria-label="Quantità"' + (l.consuntivo_id ? ' readonly' : '') + '>' +
+            '<select data-l="unita" aria-label="Unità di misura"' + (l.consuntivo_id ? ' disabled' : '') + '>' + opzioni(UNITA, l.unita || 'mq') + '</select>' +
+            (l.consuntivo_id ? '<em class="g-badge-ok" title="Già in un consuntivo">✓ cons.</em>' : '<button type="button" class="del" data-del-l="' + i + '"' + pre + ' aria-label="Rimuovi lavoro">×</button>') + '</span></li>';
+        }).join('') + '</ul><datalist id="g-sugg-' + bi + '">' + Object.keys(suggeriti).map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
+        '<button type="button" class="btn g-add" data-act="add-lavoro"' + pre + '>+ Lavoro</button>' + (pv && pv.preventivo_id ? '<button type="button" class="g-link" data-act="voci-preventivo"' + pre + '>Scegli dalle voci del preventivo</button>' : '') + '</section>';
+
+      /* spese */
+      var totS = b.spese.reduce(function (s, x) { return s + (x.importo || 0); }, 0);
+      h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Spese</h2><b class="g-tot">' + eur(totS) + '</b></div><ul class="g-righe" data-spese="' + bi + '">' +
+        b.spese.map(function (s, i) {
+          return '<li data-i="' + i + '"><span class="g-qu"><select data-s="categoria" aria-label="Categoria">' + opzioni(SPESE, s.categoria) + '</select>' +
+            '<input inputmode="decimal" data-s="importo" value="' + esc(s.importo == null ? '' : decimale(s.importo)) + '" placeholder="€" aria-label="Importo €">' +
+            '<button type="button" class="del" data-del-s="' + i + '"' + pre + ' aria-label="Rimuovi spesa">×</button></span>' +
+            '<input class="g-desc" data-s="descrizione" value="' + esc(s.descrizione) + '" placeholder="Descrizione (es. 20 sacchi colla, fornitore)" aria-label="Descrizione spesa"></li>';
+        }).join('') + '</ul><div class="g-quick">' + SPESE.slice(0, 4).map(function (s) { return '<button type="button" class="btn g-add" data-add-spesa="' + s[0] + '"' + pre + '>+ ' + esc(s[1].split(' ')[0]) + '</button>'; }).join('') + '<button type="button" class="btn g-add" data-add-spesa="altro"' + pre + '>+ Altro</button></div></section>';
+
+      h += '<section class="g-box">' + campo('Note su questo cantiere', '<textarea data-campo="note"' + pre + ' placeholder="Imprevisti, materiale da ordinare, accordi con il cliente…">' + esc(b.note) + '</textarea>') + '</section></div>';
+    });
+    h += '<button type="button" class="g-addcant" data-act="add-cantiere">+ Aggiungi un altro cantiere a questa giornata<small>Per gli operai che lavorano in un altro posto</small></button>';
+    h += '<div class="g-save"><button class="btn btn--flare" type="submit">Salva rapportino</button>' + (R.esistente ? '<button class="btn danger" type="button" data-act="elimina-rap">Elimina</button>' : '') + '</div>';
     h += '</form>';
     main.innerHTML = h;
   }
@@ -405,17 +469,20 @@
   function leggiRapportino() {
     var f = $('#rap'); if (!f) return;
     bozza.data = f.elements.data.value || oggi();
-    bozza.cantiere_id = f.elements.cantiere_id.value;
-    bozza.note = f.elements.note.value;
-    $$('#lavori li').forEach(function (li) {
-      var l = bozza.lavori[+li.dataset.i]; if (!l) return;
-      l.descrizione = $('[data-l=descrizione]', li).value; l.quantita = parseNum($('[data-l=quantita]', li).value); l.unita = $('[data-l=unita]', li).value;
+    $$('.g-blocco').forEach(function (el) {
+      var b = bozza.blocchi[+el.dataset.b]; if (!b) return;
+      b.cantiere_id = $('[data-campo=cantiere_id]', el).value;
+      b.note = $('[data-campo=note]', el).value;
+      $$('[data-lavori] li', el).forEach(function (li) {
+        var l = b.lavori[+li.dataset.i]; if (!l) return;
+        l.descrizione = $('[data-l=descrizione]', li).value; l.quantita = parseNum($('[data-l=quantita]', li).value); l.unita = $('[data-l=unita]', li).value;
+      });
+      $$('[data-spese] li', el).forEach(function (li) {
+        var s = b.spese[+li.dataset.i]; if (!s) return;
+        s.categoria = $('[data-s=categoria]', li).value; s.importo = parseNum($('[data-s=importo]', li).value); s.descrizione = $('[data-s=descrizione]', li).value;
+      });
+      $$('[data-ore-in]', el).forEach(function (i) { var o = b.ore.filter(function (x) { return x.operaio_id === i.dataset.oreIn; })[0]; var n = parseNum(i.value); if (o && n != null) o.ore = Math.max(0, Math.min(24, n)); });
     });
-    $$('#spese li').forEach(function (li) {
-      var s = bozza.spese[+li.dataset.i]; if (!s) return;
-      s.categoria = $('[data-s=categoria]', li).value; s.importo = parseNum($('[data-s=importo]', li).value); s.descrizione = $('[data-s=descrizione]', li).value;
-    });
-    $$('[data-ore-in]').forEach(function (i) { var o = bozza.ore.filter(function (x) { return x.operaio_id === i.dataset.oreIn; })[0]; var n = parseNum(i.value); if (o && n != null) o.ore = Math.max(0, Math.min(24, n)); });
   }
   function ridisegna(focus) {
     leggiRapportino();
@@ -424,18 +491,28 @@
   }
   function salvaRapportino() {
     leggiRapportino();
-    var r = bozza;
-    if (!r.cantiere_id) return Promise.reject(new Error('Scegli il cantiere.'));
-    r.lavori = r.lavori.filter(function (l) { return l.descrizione.trim(); });
-    r.spese = r.spese.filter(function (s) { return s.importo; });
-    r.ore = r.ore.filter(function (o) { return o.ore > 0; });
-    if (!r.ore.length && !r.lavori.length && !r.spese.length && !r.note.trim()) return Promise.reject(new Error('Il rapportino è vuoto: aggiungi ore, lavori o spese.'));
-    var dop = !r.id && G.rapportini.some(function (x) { return x.data === r.data && x.cantiere_id === r.cantiere_id; });
-    if (dop && !confirm('Esiste già un rapportino per questo cantiere in questa data. Salvarne un altro?')) return Promise.resolve(false);
-    return salva([r]).then(function () {
-      try { localStorage.setItem('rd-g-ultimo-cantiere', r.cantiere_id); } catch (e) {}
-      toast('Rapportino salvato ✓');
-      location.hash = '#cantiere/' + r.cantiere_id + '/rapportini';
+    var R = bozza, visti = {};
+    var blocchi = R.blocchi.map(function (b) {
+      return Object.assign({}, b, { tipo: 'rapportino', data: R.data, meteo: R.meteo,
+        lavori: b.lavori.filter(function (l) { return l.descrizione.trim(); }), spese: b.spese.filter(function (s) { return s.importo; }), ore: b.ore.filter(function (o) { return o.ore > 0; }) });
+    }).filter(function (b) { return b.cantiere_id || b.ore.length || b.lavori.length || b.spese.length; });
+    if (blocchi.some(function (b) { return !b.cantiere_id; })) return Promise.reject(new Error('Scegli il cantiere in ogni blocco.'));
+    for (var i = 0; i < blocchi.length; i++) {
+      if (visti[blocchi[i].cantiere_id]) return Promise.reject(new Error('Lo stesso cantiere compare due volte: unisci i due blocchi in uno.'));
+      visti[blocchi[i].cantiere_id] = 1;
+    }
+    blocchi = blocchi.filter(function (b) { if (!b.ore.length && !b.lavori.length && !b.spese.length && !b.note.trim()) { if (b.id) R.rimossi.push(b.id); return false; } return true; });
+    if (!blocchi.length) return Promise.reject(new Error('Il rapportino è vuoto: aggiungi ore, lavori o spese.'));
+    var troppe = {}; blocchi.forEach(function (b) { b.ore.forEach(function (o) { troppe[o.operaio_id] = (troppe[o.operaio_id] || 0) + o.ore; }); });
+    var oltre = Object.keys(troppe).filter(function (k) { return troppe[k] > 24; });
+    if (oltre.length) return Promise.reject(new Error((operaio(oltre[0]) || {}).nome + ' ha più di 24 ore in questa giornata.'));
+    var ids = blocchi.map(function (b) { return b.id; });
+    var dop = blocchi.filter(function (b) { return G.rapportini.some(function (x) { return x.data === R.data && x.cantiere_id === b.cantiere_id && ids.indexOf(x.id) < 0 && R.rimossi.indexOf(x.id) < 0; }); });
+    if (dop.length && !confirm('Esiste già un rapportino del ' + gg(R.data) + ' per ' + nomeCantiere(dop[0].cantiere_id) + '. Salvarne un altro?')) return Promise.resolve(false);
+    return salva(blocchi, R.rimossi).then(function () {
+      try { localStorage.setItem('rd-g-ultimo-cantiere', blocchi[0].cantiere_id); } catch (e) {}
+      toast(blocchi.length > 1 ? 'Rapportino salvato su ' + blocchi.length + ' cantieri ✓' : 'Rapportino salvato ✓');
+      location.hash = blocchi.length > 1 ? '#dashboard' : '#cantiere/' + blocchi[0].cantiere_id + '/rapportini';
     });
   }
 
@@ -681,42 +758,67 @@
 
     /* rapportino */
     if ($('#rap') && main.contains(t)) {
+      var B = t.dataset.b != null ? bozza.blocchi[+t.dataset.b] : null;
       if (t.dataset.meteo) { leggiRapportino(); bozza.meteo = bozza.meteo === t.dataset.meteo ? '' : t.dataset.meteo; ridisegna(); return; }
+      if (act === 'add-cantiere') {
+        leggiRapportino();
+        bozza.blocchi.push(nuovoBlocco('', bozza.blocchi.map(function (b) { return b.cantiere_id; })));
+        ridisegna('.g-blocco:last-of-type [data-campo=cantiere_id]');
+        var ul = $$('.g-blocco'); ul[ul.length - 1].scrollIntoView({ block: 'start', behavior: 'smooth' });
+        return;
+      }
+      if (t.dataset.delB != null) {
+        leggiRapportino();
+        var bb = bozza.blocchi[+t.dataset.delB];
+        if (bb.lavori.some(function (l) { return l.consuntivo_id; })) { alert('Questo cantiere ha lavori già in un consuntivo: toglili prima dal consuntivo.'); return; }
+        if ((bb.ore.length || bb.lavori.length || bb.spese.length) && !confirm('Togliere ' + nomeCantiere(bb.cantiere_id) + ' da questo rapportino?')) return;
+        if (bb.id) bozza.rimossi.push(bb.id);
+        bozza.blocchi.splice(+t.dataset.delB, 1); ridisegna(); return;
+      }
+      if (!B && act !== 'elimina-rap') return;
       if (t.classList.contains('g-ore-n')) {
         leggiRapportino();
-        var id = t.dataset.op, i = bozza.ore.findIndex(function (o) { return o.operaio_id === id; });
-        if (i > -1) bozza.ore.splice(i, 1); else bozza.ore.push({ operaio_id: id, ore: 8 });
+        var id = t.dataset.op, i = B.ore.findIndex(function (o) { return o.operaio_id === id; });
+        if (i > -1) B.ore.splice(i, 1);
+        else {
+          /* se ha già ore su un altro cantiere, propone il resto della giornata */
+          var gia = bozza.blocchi.reduce(function (s, b) { return s + b.ore.filter(function (o) { return o.operaio_id === id; }).reduce(function (a, o) { return a + o.ore; }, 0); }, 0);
+          B.ore.push({ operaio_id: id, ore: gia ? Math.max(0.5, 8 - gia) : 8 });
+        }
         ridisegna(); return;
       }
-      if (t.dataset.ore) { leggiRapportino(); var o = bozza.ore.filter(function (x) { return x.operaio_id === t.dataset.op; })[0]; if (o) o.ore = Math.max(0.5, Math.min(24, o.ore + parseFloat(t.dataset.ore))); ridisegna(); return; }
+      if (t.dataset.ore) {
+        var inp = t.parentNode.querySelector('[data-ore-in]'), n = parseNum(inp.value) || 0;
+        inp.value = qty(Math.max(0.5, Math.min(24, n + parseFloat(t.dataset.ore)))); ridisegna(); return;
+      }
       if (act === 'come-ieri') {
         leggiRapportino();
-        var prec = G.rapportini.filter(function (r) { return r.cantiere_id === bozza.cantiere_id && r.ore.length; }).sort(function (a, b) { return b.data.localeCompare(a.data); })[0];
+        var prec = G.rapportini.filter(function (r) { return r.cantiere_id === B.cantiere_id && r.ore.length; }).sort(function (a, b) { return b.data.localeCompare(a.data); })[0];
         if (!prec) { toast('Nessun rapportino precedente per questo cantiere'); return; }
-        bozza.ore = prec.ore.map(function (x) { return { operaio_id: x.operaio_id, ore: x.ore }; }); ridisegna(); toast('Operai copiati dal ' + gg(prec.data)); return;
+        B.ore = prec.ore.map(function (x) { return { operaio_id: x.operaio_id, ore: x.ore }; }); ridisegna(); toast('Operai copiati dal ' + gg(prec.data)); return;
       }
-      if (act === 'add-lavoro') { leggiRapportino(); var ul = G.rapportini.filter(function (r) { return r.cantiere_id === bozza.cantiere_id; }); bozza.lavori.push({ id: uid(), descrizione: '', unita: 'mq', quantita: null, consuntivo_id: '' }); ridisegna('#lavori li:last-child .g-desc'); return; }
-      if (t.dataset.delL != null) { leggiRapportino(); bozza.lavori.splice(+t.dataset.delL, 1); ridisegna(); return; }
-      if (t.dataset.addSpesa) { leggiRapportino(); bozza.spese.push({ categoria: t.dataset.addSpesa, importo: null, descrizione: '' }); ridisegna('#spese li:last-child [data-s=importo]'); return; }
-      if (t.dataset.delS != null) { leggiRapportino(); bozza.spese.splice(+t.dataset.delS, 1); ridisegna(); return; }
+      if (act === 'add-lavoro') { leggiRapportino(); B.lavori.push({ id: uid(), descrizione: '', unita: 'mq', quantita: null, consuntivo_id: '' }); ridisegna('[data-lavori="' + t.dataset.b + '"] li:last-child .g-desc'); return; }
+      if (t.dataset.delL != null) { leggiRapportino(); B.lavori.splice(+t.dataset.delL, 1); ridisegna(); return; }
+      if (t.dataset.addSpesa) { leggiRapportino(); B.spese.push({ categoria: t.dataset.addSpesa, importo: null, descrizione: '' }); ridisegna('[data-spese="' + t.dataset.b + '"] li:last-child [data-s=importo]'); return; }
+      if (t.dataset.delS != null) { leggiRapportino(); B.spese.splice(+t.dataset.delS, 1); ridisegna(); return; }
       if (act === 'voci-preventivo') {
         leggiRapportino();
-        caricaVociPreventivo(bozza.cantiere_id).then(function (voci) {
+        caricaVociPreventivo(B.cantiere_id).then(function (voci) {
           if (!voci || !voci.length) { toast('Il preventivo collegato non ha voci'); return; }
           dialogo('Voci del preventivo', '<p class="muted">Spunta i lavori fatti oggi: poi scrivi le quantità.</p><ul class="g-pick">' + voci.map(function (v, i) {
             return '<li><label class="check"><input type="checkbox" name="v" value="' + i + '"> <span>' + esc(v.descrizione) + ' <small class="muted">(' + esc(umLabel(v.unita)) + ')</small></span></label></li>'; }).join('') + '</ul>', function (f) {
-            $$('input[name=v]:checked', f).forEach(function (c) { var v = voci[+c.value]; bozza.lavori.push({ id: uid(), descrizione: v.descrizione, unita: v.unita || 'mq', quantita: null, consuntivo_id: '' }); });
+            $$('input[name=v]:checked', f).forEach(function (c) { var v = voci[+c.value]; B.lavori.push({ id: uid(), descrizione: v.descrizione, unita: v.unita || 'mq', quantita: null, consuntivo_id: '' }); });
             setTimeout(function () { var y = window.scrollY; disegnaRapportino(); window.scrollTo(0, y); }, 0);
           });
         });
         return;
       }
       if (act === 'elimina-rap') {
-        var cons = bozza.lavori.filter(function (l) { return l.consuntivo_id; }).length;
+        var cons = bozza.blocchi.reduce(function (s, b) { return s + b.lavori.filter(function (l) { return l.consuntivo_id; }).length; }, 0);
         if (cons) { alert('Questo rapportino ha ' + cons + ' lavori già in un consuntivo: toglili prima dal consuntivo.'); return; }
-        if (!confirm('Eliminare il rapportino del ' + gg(bozza.data) + '?')) return;
-        var cid = bozza.cantiere_id;
-        salva([], [bozza.id]).then(function () { toast('Rapportino eliminato'); location.hash = '#cantiere/' + cid + '/rapportini'; }).catch(function (x) { errore(x.message); });
+        var ids = bozza.blocchi.filter(function (b) { return b.id; }).map(function (b) { return b.id; }).concat(bozza.rimossi);
+        if (!confirm('Eliminare il rapportino del ' + gg(bozza.data) + (bozza.blocchi.length > 1 ? ' (tutti i ' + bozza.blocchi.length + ' cantieri)' : '') + '?')) return;
+        salva([], ids).then(function () { toast('Rapportino eliminato'); location.hash = '#dashboard'; }).catch(function (x) { errore(x.message); });
         return;
       }
     }
@@ -755,7 +857,7 @@
       if (t.dataset.grp) $$('#cumulo input[data-in="' + t.dataset.grp.replace(/"/g, '\\"') + '"]:not(:disabled)').forEach(function (i) { i.checked = t.checked; });
       aggiornaBarraCumulo(); return;
     }
-    if (t.closest('#rap') && (t.name === 'cantiere_id' || t.name === 'data')) ridisegna();
+    if (t.closest('#rap') && (t.dataset.campo === 'cantiere_id' || t.name === 'data')) ridisegna();
     if (t.closest('#cons') && (t.dataset.g === 'quantita' || t.dataset.g === 'prezzo_unitario')) { leggiConsuntivo(); var y = window.scrollY; disegnaConsuntivo(); window.scrollTo(0, y); }
   });
   main.addEventListener('submit', function (e) {
