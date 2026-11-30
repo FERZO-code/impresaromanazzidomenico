@@ -762,7 +762,7 @@ h2 { font-size: 1.6rem; }
   .g-body .g-tabs .g-tab-main { order: -1; margin-bottom: 10px; justify-content: center; background: #FF680B; color: #14100d; box-shadow: 0 8px 20px -8px rgb(255 104 11 / 80%); }
   .g-body .g-tabs .g-tab-main svg { stroke: #14100d; }
   .g-body .g-tabs .g-tab-main[aria-current="page"] { background: #ff7d2e; color: #14100d; box-shadow: 0 8px 20px -8px rgb(255 104 11 / 80%); }
-  .g-body { padding-left: var(--g-side); }
+  .g-body:has(> .g-tabs) { padding-left: var(--g-side); }
   .g-body.g-dash .a-bar { left: var(--g-side); }
   .g-body .a-bar-tab { left: calc(50% + var(--g-side) / 2); }
   .g-body .g-tabs::before { content: ""; position: absolute; top: 24px; left: 24px; width: 44px; height: 44px; border-radius: 12px; background: url("/assets/img/brand/logo-rd.png") center / cover; }
@@ -843,3 +843,74 @@ h2 { font-size: 1.6rem; }
 .g-cons-ro li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 10px; align-items: center; padding: 10px 6px 10px 12px; border-radius: 14px; background: rgb(255 253 250 / 55%); }
 .g-cons-ro small { display: block; margin-top: 2px; }
 .g-cons-ro strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* =================== ESTETICA UNICA: preventivi, richieste, archivio, clienti ===================
+   Stesse regole del gestionale: foto sfocata, pannelli di vetro, Manrope, pillole. */
+@font-face { font-family: "Manrope Variable"; font-style: normal; font-display: swap; font-weight: 200 800;
+  src: url("/assets/fonts/manrope.woff2") format("woff2-variations"); }
+.g-body h1, .g-body h2, .g-body .card h3 { font-family: "Manrope Variable", Manrope, sans-serif; text-transform: none; letter-spacing: -.045em; line-height: 1.05; }
+.g-body .a-brand b { font-family: "Manrope Variable", Manrope, sans-serif; text-transform: none; letter-spacing: -.02em; font-weight: 800; }
+.g-body .a-brand small, .g-body .a-nav a, .g-body .a-sub a { font-family: "Manrope Variable", Manrope, sans-serif; text-transform: none; letter-spacing: 0; font-weight: 700; }
+.g-body .a-nav a, .g-body .a-sub a { font-size: .9rem; }
+.g-body .label { text-transform: none; letter-spacing: .02em; font-size: .85rem; }
+
+.p-body .a-bar { position: relative; z-index: 21; background: rgb(14 34 41 / 78%); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
+.p-body .a-sub { position: relative; z-index: 20; background: rgb(14 34 41 / 55%); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.p-body .a-sub a[aria-current="page"] { border-bottom-color: #FF680B; }
+
+/* titoli sopra la foto */
+.p-body .a-wrap > h1, .p-body .a-wrap > .label, .p-body .a-wrap > p.muted, .p-body .a-wrap > section > h1, .p-body #conteggio { color: #fff; text-shadow: 0 2px 16px rgb(0 0 0 / 35%); }
+.p-body .a-wrap > .label::before { background: #FF8A3D; }
+.p-body h1 { font-size: clamp(32px, 3.6vw, 52px); font-weight: 780; }
+.p-body h2 { font-size: 1.35rem; font-weight: 800; }
+
+/* pannelli di vetro */
+.p-body .tile, .p-body .card, .p-body .filebox, .p-body .drop, .p-body .side img {
+  border: 1px solid var(--gl-rim); border-radius: 22px;
+  background: linear-gradient(144deg, var(--gl-card-2), transparent 66%), var(--gl-card);
+  box-shadow: var(--g-sh); backdrop-filter: blur(14px) saturate(1.25); -webkit-backdrop-filter: blur(14px) saturate(1.25); color: var(--gl-ink); }
+.p-body .card { border-left-width: 1px; position: relative; overflow: hidden; }
+.p-body .card::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 4px; border-radius: 0 4px 4px 0; background: #FF680B; }
+.p-body .card.is-new { box-shadow: var(--g-sh), 0 0 0 2px rgb(255 104 11 / 55%); }
+.p-body .card h3 { font-size: 1.25rem; font-weight: 800; }
+.p-body .drop { border-style: dashed; border-width: 2px; border-color: rgb(20 48 57 / 35%); }
+.p-body .drop b { font-family: "Manrope Variable", Manrope, sans-serif; text-transform: none; letter-spacing: -.03em; }
+.p-body .drop.is-over { background: rgb(255 241 230 / 85%); }
+.p-body .alt { border-radius: 22px; border: 1px solid rgb(196 238 231 / 35%); border-left: 1px solid rgb(196 238 231 / 35%);
+  background: radial-gradient(ellipse at 5% -20%, #2f6f7d, transparent 68%), linear-gradient(145deg, #1d4955, #0c232a); box-shadow: 0 14px 30px -14px rgb(14 40 48 / 60%); }
+.p-body .alt-ico { border-radius: 16px; }
+.p-body .alt-txt b { font-family: "Manrope Variable", Manrope, sans-serif; text-transform: none; letter-spacing: -.03em; font-size: 1.35rem; }
+.p-body .or { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 40%); text-transform: none; letter-spacing: .02em; }
+.p-body .or::before, .p-body .or::after { background: rgb(255 255 255 / 35%); }
+
+/* tabella delle voci nell'editor */
+.p-body .voci { border-collapse: separate; border-spacing: 0; }
+.p-body .voci th { background: #143039; text-transform: none; letter-spacing: .02em; font-size: .78rem; }
+.p-body .voci th:first-child { border-radius: 12px 0 0 12px; } .p-body .voci th:last-child { border-radius: 0 12px 12px 0; }
+.p-body .voci tr:nth-child(even) td { background: rgb(20 48 57 / 4%); }
+.p-body .voci td { border-bottom-color: var(--gl-line); }
+.p-body .voci input, .p-body .voci select, .p-body .voci textarea, .p-body .cond textarea, .p-body .acc input, .p-body .gal input {
+  border: 1px solid var(--gl-line); border-radius: 10px; background: rgb(255 253 250 / 82%); }
+.p-body .voci input:focus, .p-body .voci select:focus, .p-body .voci textarea:focus, .p-body .cond textarea:focus, .p-body .acc input:focus {
+  border-color: #FF680B; box-shadow: 0 0 0 3px rgb(255 104 11 / 18%); }
+.p-body .voci input[readonly] { background: transparent; border-color: transparent; }
+@media (max-width: 760px) { .p-body .voci tr { border: 1px solid var(--gl-line); border-radius: 16px; background: rgb(255 253 250 / 60%); } }
+.p-body .mv, .p-body .del, .p-body .gal .mv button { border: 1px solid var(--gl-line); border-radius: 10px; background: rgb(255 253 250 / 85%); }
+.p-body .tot .big { border-radius: 16px; background: #FF680B; box-shadow: 0 8px 20px -8px rgb(255 104 11 / 70%); }
+.p-body .tot .big b { font-family: "Manrope Variable", Manrope, sans-serif; letter-spacing: -.03em; }
+.p-body .seg { border: 0; border-radius: 999px; padding: 4px; gap: 4px; background: rgb(20 48 57 / 8%); }
+.p-body .seg span { border-radius: 999px; text-transform: none; letter-spacing: 0; font-size: .9rem; }
+.p-body .gal .ph { border: 1px solid var(--gl-line); border-radius: 14px; overflow: hidden; }
+.p-body .picker-list { border: 1px solid var(--gl-rim); border-radius: 16px; box-shadow: 0 20px 40px -16px rgb(0 0 0 / 40%); overflow: hidden; }
+.p-body .badge { background: #FF680B; } .p-body .badge--ok { background: rgb(11 107 87 / 14%); color: #0b6b57; }
+.p-body .wait i { border-radius: 3px; }
+
+/* anteprima del PDF */
+.p-body .pv { border: 0; border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px -20px rgb(0 0 0 / 60%); }
+.p-body .pv-bar { border-top: 0; }
+.p-body .pv::backdrop { background: rgb(10 22 27 / 50%); backdrop-filter: blur(5px); }
+
+/* campi di ricerca nelle barre */
+.p-body .toolbar .field > span { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 40%); }
+.p-body .stato { color: var(--gl-muted); } .p-body .stato.ok { color: #0b6b57; }
+.p-body .voci td[data-l]::before { text-transform: none; letter-spacing: 0; font-size: .78rem; }
