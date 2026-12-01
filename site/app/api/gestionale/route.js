@@ -32,9 +32,13 @@ const PULISCI = {
   rapportino: (r) => ({
     data: data(r.data) || new Date().toISOString().slice(0, 10), cantiere_id: rif(r.cantiere_id), meteo: str(r.meteo, 40),
     ore: lista(r.ore, 60, (o) => (o && rif(o.operaio_id) && num(o.ore) > 0 ? { operaio_id: o.operaio_id, ore: Math.min(num(o.ore), 24) } : null)),
-    lavori: lista(r.lavori, 80, (l) => (l && str(l.descrizione, 300) ? {
-      id: id(l.id), descrizione: str(l.descrizione, 300), unita: str(l.unita, 12), quantita: num(l.quantita), consuntivo_id: rif(l.consuntivo_id),
-    } : null)),
+    lavori: lista(r.lavori, 80, (l) => {
+      if (!l || !str(l.descrizione, 300)) return null;
+      /* un lavoro può entrare in più consuntivi (segnalato in rosso nel gestionale);
+         consuntivo_id resta il primo, per i dati salvati prima */
+      const cons = [...new Set([rif(l.consuntivo_id), ...lista(l.consuntivi, 20, (x) => rif(x) || null)].filter(Boolean))];
+      return { id: id(l.id), descrizione: str(l.descrizione, 300), unita: str(l.unita, 12), quantita: num(l.quantita), consuntivo_id: cons[0] || "", consuntivi: cons };
+    }),
     spese: lista(r.spese, 60, (s) => (s && num(s.importo) ? { categoria: uno(s.categoria, SPESE), descrizione: str(s.descrizione, 200), importo: num(s.importo) } : null)),
     note: str(r.note, 3000),
   }),

@@ -976,3 +976,68 @@ h2 { font-size: 1.6rem; }
 /* Pagine Next.js: il "corpo" dell'area riservata è un div (non il body),
    serve un contesto proprio perché la foto di sfondo (::before) resti dietro al contenuto ma sopra il colore */
 div.g-body { isolation: isolate; min-height: 100svh; }
+
+/* =================== LAVORI: avanzamento, doppi, unione =================== */
+.g-body { --g-rosso: #c4271b; --g-rosso-bg: rgb(196 39 27 / 11%); }
+.g-avanz { display: block; height: 8px; border-radius: 99px; background: rgb(20 48 57 / 12%); overflow: hidden; margin: 8px 0 2px; }
+.g-avanz i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0b6b57, #2f9a7e); }
+.g-lav-sum { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.g-lav-sum span { padding: 8px 14px; border-radius: 999px; font-size: .9rem; font-weight: 700; background: var(--gl-inner, #fff); }
+.g-lav-sum .is-da { background: rgb(255 104 11 / 15%); color: #a33f00; }
+.g-lav-sum .is-ok { background: rgb(11 107 87 / 13%); color: #0b6b57; }
+.g-lav-sum .is-doppio, .g-seg button.is-doppio { background: var(--g-rosso); color: #fff; }
+.g-seg button.is-doppio[aria-pressed="true"] { box-shadow: 0 0 0 3px rgb(196 39 27 / 35%); }
+.g-nota { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: rgb(196 39 27 / 8%); border-left: 4px solid var(--g-rosso); font-size: .88rem; }
+.g-grp-t { margin-top: 6px; }
+.g-grp--doppio { box-shadow: inset 0 0 0 2px var(--g-rosso), var(--g-sh, none) !important; }
+.g-simile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 0; padding: 10px 12px; border-radius: 14px; background: rgb(20 48 57 / 8%); font-size: .88rem; }
+.g-simile span { flex: 1 1 200px; }
+.g-simile .btn { min-height: 38px; padding: 0 14px; }
+.g-unisci { display: inline-block; margin-top: 8px; border: 0; background: none; font: inherit; font-size: .85rem; font-weight: 700; text-decoration: underline; cursor: pointer; color: inherit; opacity: .75; }
+.g-day-q { display: grid; justify-items: end; line-height: 1.15; }
+.g-day-q small { font-size: .72rem; color: var(--gl-muted, #555); font-variant-numeric: tabular-nums; }
+.g-days li .g-gia { grid-column: 1 / -1; }
+.g-gia { display: inline-block; margin-top: 2px; padding: 5px 10px; border-radius: 10px; font-size: .8rem; font-weight: 800; background: rgb(11 107 87 / 12%); color: #0b6b57; }
+.g-gia a { color: inherit; }
+.g-days li.is-done { color: inherit; opacity: .8; }
+.g-days li.is-doppio, .g-cons-ro li.is-doppio { opacity: 1; background: var(--g-rosso-bg); box-shadow: inset 4px 0 0 var(--g-rosso); padding-left: 10px; border-radius: 10px; }
+.g-days li.is-doppio .g-gia, .g-cons-ro li.is-doppio .g-gia, .g-item .g-gia { background: var(--g-rosso); color: #fff; }
+/* giornata già consuntivata spuntata: rosso pieno, si vede subito */
+.g-days li.is-done:has(input:checked) { opacity: 1; background: var(--g-rosso-bg); box-shadow: inset 4px 0 0 var(--g-rosso); padding-left: 10px; border-radius: 10px; }
+.g-days li.is-done:has(input:checked) .g-gia { background: var(--g-rosso); color: #fff; }
+.g-days li.is-done:has(input:checked) .g-gia::before { content: "⚠ Verrà contata di nuovo · "; }
+.g-cumula.is-doppio { box-shadow: inset 0 0 0 2px var(--g-rosso), 0 12px 30px -12px rgb(196 39 27 / 55%); }
+.g-cumulo-warn { flex: 1 1 100%; order: -1; padding: 6px 10px; border-radius: 10px; background: var(--g-rosso); color: #fff; font-size: .85rem; }
+.g-cumula { flex-wrap: wrap; }
+.g-dup-alert { margin: 0 0 14px; padding: 14px 16px; border-radius: 16px; background: var(--g-rosso-bg, rgb(196 39 27 / 11%)); border: 2px solid var(--g-rosso, #c4271b); color: #5a120c; }
+.g-dup-alert > b { display: block; font-size: 1.02rem; color: var(--g-rosso, #c4271b); }
+.g-dup-alert p { margin: 8px 0 0; font-size: .9rem; }
+.g-dup-alert ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: .85rem; }
+.g-dup-alert li { display: grid; gap: 2px; padding: 6px 8px; border-radius: 8px; background: rgb(255 255 255 / 55%); }
+.g-dup-alert li em { font-style: normal; font-weight: 800; color: var(--g-rosso, #c4271b); }
+.g-dup-alert .check { margin-top: 10px; font-weight: 800; }
+.g-badge-doppio { background: #c4271b !important; color: #fff !important; }
+
+/* =================== OPERAI: ore del mese =================== */
+.g-ore-h { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
+.g-ore-h p { margin: 4px 0 0; font-size: .88rem; }
+.g-mese-nav { display: flex; align-items: center; gap: 8px; }
+.g-mese-nav b { min-width: 9.5em; text-align: center; text-transform: capitalize; }
+.g-mese-nav .btn { min-height: 40px; width: 40px; padding: 0; justify-content: center; border-radius: 12px; font-size: 1.2rem; }
+.g-ore-lista { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.g-ore-lista li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--gl-inner, #f4f4f2); }
+.g-ore-lista li.is-zero { opacity: .6; }
+.g-ore-n { flex: 1; min-width: 0; display: grid; }
+.g-ore-n small, .g-ore-v small { font-size: .76rem; color: var(--gl-muted, #555); }
+.g-ore-v { display: grid; justify-items: end; text-align: right; white-space: nowrap; }
+.g-ore-v b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.g-ore-tot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--gl-line, #ddd); }
+.g-ore-tot span { font-size: .92rem; }
+.g-ore-tot .btn { margin-left: auto; min-height: 40px; }
+.g-ore-nota { margin: 6px 0 0; font-size: .8rem; }
+.g-sez-t { margin: 22px 0 10px; }
+.g-mesi { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; height: 64px; margin-top: 10px; }
+.g-mesi > span { display: grid; grid-template-rows: 1fr auto; align-items: end; justify-items: center; gap: 3px; height: 100%; }
+.g-mesi i { display: block; width: 100%; max-width: 28px; min-height: 2px; border-radius: 6px 6px 2px 2px; background: rgb(20 48 57 / 25%); }
+.g-mesi i.is-on { background: #FF680B; }
+.g-mesi small { font-size: .66rem; color: var(--gl-muted, #555); }
