@@ -56,7 +56,16 @@ const PULISCI = {
     } : null)),
     note: str(r.note, 3000),
   }),
+  /* dati annuali del bilancio (riclassificato), per gli indici della dashboard */
+  bilancio: (r) => {
+    const anno = Math.trunc(Number(r.anno));
+    const v = {};
+    for (const k of VOCI_BILANCIO) v[k] = num(r[k]);
+    return { anno: anno >= 2000 && anno <= 2100 ? anno : null, data: anno >= 2000 && anno <= 2100 ? `${anno}-12-31` : "", ...v, note: str(r.note, 2000) };
+  },
 };
+const VOCI_BILANCIO = ["ricavi", "costo_venduto", "risultato_operativo", "utile_netto", "liquidita", "crediti_clienti", "rimanenze", "altre_correnti",
+  "immobilizzazioni", "passivo_corrente", "debiti_fornitori", "debiti_lungo", "capitale_proprio", "wacc", "aliquota"];
 
 function pulisci(r) {
   const fn = r && PULISCI[r.tipo];
@@ -66,6 +75,7 @@ function pulisci(r) {
   if (r.tipo === "cantiere" && !out.nome) return null;
   if (r.tipo === "costo" && (!out.descrizione || !out.importo)) return null;
   if ((r.tipo === "rapportino" || r.tipo === "consuntivo") && !out.cantiere_id) return null;
+  if (r.tipo === "bilancio" && !out.anno) return null;
   return out;
 }
 
@@ -73,7 +83,7 @@ export async function GET(request) {
   return (await guard(request)) || risposta(async () => {
     const tutti = await listaGestione();
     const per = (t) => tutti.filter((r) => r.tipo === t);
-    return Response.json({ operai: per("operaio"), cantieri: per("cantiere"), rapportini: per("rapportino"), consuntivi: per("consuntivo"), costi: per("costo") });
+    return Response.json({ operai: per("operaio"), cantieri: per("cantiere"), rapportini: per("rapportino"), consuntivi: per("consuntivo"), costi: per("costo"), bilanci: per("bilancio") });
   });
 }
 

@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var main = $('#g-main');
-  var G = { operai: [], cantieri: [], rapportini: [], consuntivi: [], costi: [] };
+  var G = { operai: [], cantieri: [], rapportini: [], consuntivi: [], costi: [], bilanci: [] };
   var clienti = [], preventivi = [], documenti = [];
 
   /* ---------- formati ---------- */
@@ -39,11 +39,11 @@
   function salva(records, elimina) {
     return window.Api('POST', '/api/gestionale', { salva: records || [], elimina: elimina || [] }).then(function (j) {
       j.salvati.forEach(function (r) {
-        var k = { operaio: 'operai', cantiere: 'cantieri', rapportino: 'rapportini', consuntivo: 'consuntivi', costo: 'costi' }[r.tipo];
+        var k = { operaio: 'operai', cantiere: 'cantieri', rapportino: 'rapportini', consuntivo: 'consuntivi', costo: 'costi', bilancio: 'bilanci' }[r.tipo];
         var l = G[k], i = l.findIndex(function (x) { return x.id === r.id; });
         if (i > -1) l[i] = r; else l.push(r);
       });
-      (j.eliminati || []).forEach(function (id) { ['operai', 'cantieri', 'rapportini', 'consuntivi', 'costi'].forEach(function (k) { G[k] = G[k].filter(function (x) { return x.id !== id; }); }); });
+      (j.eliminati || []).forEach(function (id) { ['operai', 'cantieri', 'rapportini', 'consuntivi', 'costi', 'bilanci'].forEach(function (k) { G[k] = G[k].filter(function (x) { return x.id !== id; }); }); });
       return j;
     });
   }
@@ -53,7 +53,7 @@
       window.Rubrica.lista().catch(function () { return []; }),
       window.Api('GET', '/api/documenti').catch(function () { return { documenti: [] }; }),
     ]).then(function (r) {
-      G = r[0]; G.costi = G.costi || []; clienti = r[1];
+      G = r[0]; G.costi = G.costi || []; G.bilanci = G.bilanci || []; clienti = r[1];
       documenti = r[2].documenti || [];
       preventivi = documenti.filter(function (d) { return d.tipo === 'preventivo'; });
     });
@@ -300,6 +300,11 @@
         daFatturare: valoreDaConsuntivare(prezzo),
         margineConfermato: chiusi.length ? mC : null, oggiFatto: G.rapportini.some(function (r) { return r.data === oggi(); }),
         contratti: G.cantieri.filter(function (c) { return c.stato !== 'chiuso'; }).reduce(function (a, c) { return a + (c.importo_contratto || 0); }, 0) },
+      /* bilanci annuali inseriti a mano + una stima dell'anno in corso dal gestionale */
+      bilancio: { anni: G.bilanci.slice().sort(function (a2, b2) { return b2.anno - a2.anno; }), stima: (function () {
+        var y = intervallo('anno'), x = rendimento(y, prezzo);
+        return { anno: +oggi().slice(0, 4), ricavi: x.valore, risultato: r2(x.valore - x.costiDiretti - x.generali), copPrezzi: x.copPrezzi };
+      })() },
       rendimento: { ora: rendimento(p, prezzo), prima: (function () { var x = pp && rendimento(pp, prezzo); return x && x.ore > 0 ? x : null; })(), /* confronto solo se il periodo prima ha dati */
         avanzamenti: avanzamenti(prezzo) },
       serie: { labels: keys.map(lab), manodopera: keys.map(function (x) { return b[x].m; }), spese: keys.map(function (x) { return b[x].s; }), consuntivato: keys.map(function (x) { return b[x].c; }) },
@@ -321,6 +326,9 @@
     if (!el) { main.innerHTML = '<div id="rd-dash" class="rd-dash"></div>'; el = $('#rd-dash'); }
     window.RDDashboard.mount(el, {
       dati: datiDashboard, vai: function (h) { location.hash = h; }, vista: route().id,
+      /* il bilancio si salva da dentro la dashboard */
+      salvaBilancio: function (b) { var x = G.bilanci.filter(function (y) { return y.anno === b.anno; })[0]; return salva([Object.assign({ tipo: 'bilancio' }, b, { id: (x && x.id) || b.id || uid() })]).then(function () { vistaDashboardReact(); }); },
+      eliminaBilancio: function (id) { return salva([], [id]).then(function () { vistaDashboardReact(); }); },
       backgroundImage: '/assets/img/photos/team-01-lg.jpg', logo: '/assets/img/brand/logo-rd.png', workspaceName: 'Romanazzi',
     });
     return true;

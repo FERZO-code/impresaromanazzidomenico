@@ -3,8 +3,9 @@
 import { useId, useState, type CSSProperties, type ReactNode, useEffect, useRef, type MouseEvent } from "react";
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BarChart3, Building2, CalendarX2, ChevronRight, CircleDollarSign, Clock3,
-  ClipboardList, Download, Ellipsis, Filter, HardHat, LayoutDashboard, ListChecks, Moon, Plus, Scale, Search, Sun, TrendingUp, Users, Wallet, X,
+  ClipboardList, Download, Landmark, Ellipsis, Filter, HardHat, LayoutDashboard, ListChecks, Moon, Plus, Scale, Search, Sun, TrendingUp, Users, Wallet, X,
 } from "lucide-react";
+import { BilancioView, type Bilancio, type DatiBilancio } from "./bilancio";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import "./glassy-dashboard.css";
@@ -22,6 +23,7 @@ export type DatiDashboard = {
     mancanti: string[]; chiusi: number; margineConfermato: number | null; contratti: number; oggiFatto: boolean;
     daFatturare: { valore: number; giornate: number; senzaPrezzo: number; eta: number | null };
   };
+  bilancio: DatiBilancio;
   rendimento: { ora: Rend; prima: Rend | null; avanzamenti: { id: string; nome: string; contratto: number; valore: number; costo: number; avanz: number; costoSuContratto: number }[] };
   serie: { labels: string[]; manodopera: number[]; spese: number[]; consuntivato: number[] };
   perCategoria: Voce[];
@@ -42,6 +44,8 @@ export interface GlassyDashboardProps {
   dati: (periodo: Periodo) => DatiDashboard;
   vai: (hash: string) => void;
   vista?: string;
+  salvaBilancio?: (b: Bilancio) => Promise<unknown>;
+  eliminaBilancio?: (id: string) => Promise<unknown>;
   backgroundImage?: string;
   logo?: string;
   workspaceName?: string;
@@ -210,7 +214,7 @@ function Panel({ title, subtitle, action, className = "", children }: { title: s
   </section>;
 }
 
-type View = "panoramica" | "andamento" | "indicatori" | "cantieri";
+type View = "panoramica" | "andamento" | "indicatori" | "cantieri" | "bilancio";
 
 function Metric({ title, icon, value, format, detail, tone, badge, onClick }: {
   title: string; icon: ReactNode; value: number; format?: CountFormat; detail: string; tone?: "teal" | "flare"; badge?: { text: string; attention?: boolean; noArrow?: boolean }; onClick?: () => void;
@@ -510,6 +514,7 @@ const views = [
   { id: "andamento", label: "Andamento", icon: TrendingUp, description: "Consuntivato e costi nel tempo, con il margine accumulato.", prompt: "Come sta andando il margine?" },
   { id: "indicatori", label: "Indicatori", icon: BarChart3, description: "Ore, produzione, costi per cantiere e per operaio.", prompt: "Chi ha lavorato di più?" },
   { id: "cantieri", label: "Cantieri", icon: Building2, description: "Tutte le commesse divise per stato, con costi e margine.", prompt: "Quali cantieri sono in perdita?" },
+  { id: "bilancio", label: "Bilancio", icon: Landmark, description: "Indici di bilancio: redditività, liquidità, solidità patrimoniale ed EVA, anno per anno.", prompt: "L'impresa è solida?" },
 ] as const;
 const ordine: View[] = views.map(v => v.id);
 const daHash = (): View => {
@@ -581,7 +586,7 @@ function Cerca({ d, select, vai, close }: { d: DatiDashboard; select: (v: View) 
 
 type Modal = "cerca" | "avvisi" | null;
 
-function GlassyDashboard({ dati, vai, vista, backgroundImage, logo, workspaceName = "Romanazzi", panelFrost = 12, initialTheme = "light" }: GlassyDashboardProps) {
+function GlassyDashboard({ dati, vai, vista, salvaBilancio, eliminaBilancio, backgroundImage, logo, workspaceName = "Romanazzi", panelFrost = 12, initialTheme = "light" }: GlassyDashboardProps) {
   const [view, setView] = useState<View>(daHash);
   const [active, setActive] = useState(view);
   const [periodo, setPeriodo] = useState<Periodo>(() => { try { return (localStorage.getItem("rd-g-periodo") as Periodo) || "mese"; } catch { return "mese"; } });
@@ -666,7 +671,7 @@ function GlassyDashboard({ dati, vai, vista, backgroundImage, logo, workspaceNam
             <header className="gd-view-head">
               <div><h1>{current.label}</h1><p>{current.description}</p></div>
               <div className="gd-view-actions">
-                {view !== "cantieri" && <div className="gd-period" role="group" aria-label="Periodo">
+                {view !== "cantieri" && view !== "bilancio" && <div className="gd-period" role="group" aria-label="Periodo">
                   {PERIODI.map(p => <button type="button" key={p.id} aria-pressed={p.id === periodo} onClick={() => setPeriodo(p.id)}>{p.label}</button>)}
                 </div>}
                 {view === "andamento" && <button type="button" className="gd-primary gd-export" onClick={scarica}><Download aria-hidden="true" />Esporta CSV</button>}
@@ -677,6 +682,7 @@ function GlassyDashboard({ dati, vai, vista, backgroundImage, logo, workspaceNam
               {view === "andamento" && <Andamento d={d} scarica={scarica} />}
               {view === "indicatori" && <Indicatori d={d} vai={vai} />}
               {view === "cantieri" && <Cantieri d={d} vai={vai} />}
+              {view === "bilancio" && <BilancioView dati={d.bilancio} salva={salvaBilancio} elimina={eliminaBilancio} />}
             </div>
           </div>
         </main>
