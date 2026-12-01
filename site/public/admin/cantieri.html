@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Cantieri | Romanazzi Domenico</title>
+<link rel="icon" href="/assets/img/brand/logo-rd.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Cantieri RD">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#143039">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Barlow:wght@400;700&amp;display=swap">
+<link rel="stylesheet" href="/assets/css/admin.css?v=48">
+<link rel="stylesheet" href="/assets/app/shell.css?v=2">
+<link rel="manifest" href="/admin.webmanifest">
+</head>
+<body class="g-body g-loading">
+<div id="rd-shell" data-modulo="cantieri"></div>
+<div class="g-loader" id="g-loader" role="status" aria-live="polite">
+  <div class="g-loader-card">
+    <img src="/assets/img/brand/logo-rd.png" alt="" width="64" height="64">
+    <div class="g-loader-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <p class="g-loader-t">Preparo la dashboard</p>
+    <p class="g-loader-s" id="g-loader-s">Carico cantieri, rapportini e costi…</p>
+  </div>
+</div>
+
+
+<main class="a-wrap g-wrap">
+  <p class="alert error" id="g-err" hidden role="alert"></p>
+  <div id="g-main" aria-live="polite"></div>
+</main>
+
+<p class="g-toast" id="g-toast" role="status" hidden></p>
+<dialog class="edit-dlg" id="g-dlg" aria-labelledby="g-dlg-t"><form id="g-dlg-f" method="dialog" novalidate></form></dialog>
+
+<script src="/admin/rubrica.js?v=18"></script>
+<script src="/admin/comune.js?v=1"></script>
+<script src="/admin/gestionale.js?v=20"></script>
+<script type="module" src="/assets/app/shell.js?v=2"></script>
+</body>
+</html>

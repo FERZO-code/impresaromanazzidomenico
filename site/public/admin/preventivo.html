@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Conti e preventivi | Romanazzi Domenico</title>
+<link rel="icon" href="/assets/img/brand/logo-rd.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Conti RD">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#143039">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Barlow:wght@400;700&amp;display=swap">
+<link rel="stylesheet" href="/assets/css/admin.css?v=48">
+<link rel="stylesheet" href="/assets/app/shell.css?v=2">
+<link rel="manifest" href="/admin.webmanifest">
+</head>
+<body class="g-body p-body">
+<div id="rd-shell" data-modulo="preventivi" data-pagina="nuovo"></div>
+
+<main class="a-wrap">
+  <!-- 1. foto -->
+  <section id="step-foto" class="grid" style="gap:24px">
+    <div>
+      <p class="label">Passo 1 di 2</p>
+      <h1>Dal foglio<br>al PDF.</h1>
+      <p class="muted" style="max-width:56ch">Fotografa il conto scritto a penna, dall'alto e con buona luce. Le cifre vengono lette in automatico: nel passo successivo le ricontrolli prima di creare il PDF.</p>
+    </div>
+    <div class="tile grid" style="gap:16px">
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="image/*">
+        <b>Scatta o scegli la foto</b>
+        <span class="muted">JPG, PNG o foto del telefono</span>
+      </label>
+      <img id="preview" class="preview" alt="Anteprima del conto caricato" hidden>
+      <p class="alert error" id="err-foto" hidden role="alert"></p>
+      <div class="actions">
+        <button class="btn btn--flare" id="leggi" type="button" disabled>Leggi il conto</button>
+        <button class="btn" id="riprendi" type="button" hidden>Riprendi la bozza</button>
+      </div>
+      <div class="wait" id="wait" role="status" aria-live="polite">
+        <span class="wait-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>Sto leggendo il conto: può servire fino a un minuto.</span>
+      </div>
+    </div>
+
+    <p class="or" aria-hidden="true"><span>oppure</span></p>
+
+    <button class="alt" id="vuoto" type="button">
+      <span class="alt-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+      </span>
+      <span class="alt-txt"><b>Compila a mano</b><span>Senza foto: scrivi tu cliente, voci e prezzi.</span></span>
+      <span class="alt-arrow" aria-hidden="true">→</span>
+    </button>
+  </section>
+
+  <!-- 2. controllo -->
+  <section id="step-dati" hidden>
+    <p class="label">Passo 2 di 2</p>
+    <h1 style="margin-bottom:24px">Controlla e crea il PDF.</h1>
+    <div class="editor">
+      <form id="form" class="grid" style="gap:24px" novalidate>
+        <p class="stato" id="stato-doc" aria-live="polite" style="margin:0"></p>
+        <div class="alert" id="dubbi" hidden></div>
+
+        <div class="tile grid" style="gap:16px">
+          <h2>Documento</h2>
+          <div class="seg" role="radiogroup" aria-label="Tipo di documento">
+            <label><input type="radio" name="tipo" value="preventivo" checked><span>Preventivo</span></label>
+            <label><input type="radio" name="tipo" value="conto"><span>Conto lavori</span></label>
+          </div>
+          <div class="grid grid-3">
+            <label class="field"><span>Data</span><input name="data" type="date"></label>
+            <label class="field" id="campo-validita"><span>Valido fino al</span><input name="valido_fino" type="date"></label>
+            <label class="field"><span>Numero (solo nel nome del file)</span><input name="numero" placeholder="es. 12/2026"></label>
+          </div>
+          <label class="field"><span>Oggetto</span><input name="oggetto" placeholder="es. Ristrutturazione appartamento" autocomplete="off"></label>
+        </div>
+
+        <div class="tile grid" style="gap:16px">
+          <h2>Cliente</h2>
+          <div class="picker" id="picker">
+            <label class="field"><span>Cerca tra i clienti salvati</span>
+              <input type="search" id="cerca-cliente" placeholder="Nome, telefono o indirizzo" autocomplete="off"
+                role="combobox" aria-expanded="false" aria-controls="lista-clienti" aria-autocomplete="list">
+            </label>
+            <ul class="picker-list" id="lista-clienti" role="listbox" hidden></ul>
+          </div>
+          <div class="grid grid-2">
+            <label class="field"><span>Nome e cognome / ragione sociale</span><input name="cliente.nome" autocomplete="off"></label>
+            <label class="field"><span>Telefono</span><input name="cliente.telefono" inputmode="tel" autocomplete="off"></label>
+            <label class="field"><span>Indirizzo</span><input name="cliente.indirizzo" autocomplete="off"></label>
+            <label class="field"><span>Codice fiscale / P.IVA</span><input name="cliente.codice_fiscale_piva" autocomplete="off"></label>
+          </div>
+          <div class="actions">
+            <button class="btn" type="button" id="salva-cliente">Salva in rubrica</button>
+            <span class="stato" id="stato-cliente" aria-live="polite"></span>
+          </div>
+          <label class="field"><span>Luogo dei lavori (vuoto = indirizzo del cliente)</span><input name="cantiere" autocomplete="off"></label>
+        </div>
+
+        <div class="tile grid" style="gap:16px">
+          <h2>Voci</h2>
+          <table class="voci">
+            <colgroup><col><col class="c-um"><col class="c-q"><col class="c-p"><col class="c-imp"><col class="c-az"></colgroup>
+            <thead><tr><th>Descrizione</th><th>U.M.</th><th class="r">Q.tà</th><th class="r">Prezzo €</th><th class="r">Importo €</th><th><span class="visually-hidden">Sposta o rimuovi</span></th></tr></thead>
+            <tbody id="righe"></tbody>
+          </table>
+          <div class="actions"><button class="btn" type="button" id="aggiungi">+ Aggiungi voce</button></div>
+          <p class="muted" style="margin:0;font-size:.9rem">L'importo si calcola da quantità × prezzo. Per le voci "a corpo" lascia vuoti quantità e prezzo e scrivi solo l'importo. Il dettaglio, se c'è, va sotto la descrizione in grigio.</p>
+          <label class="check"><input type="checkbox" name="mostra_prezzi"> <span>Mostra prezzo e importo di ogni voce nel PDF</span></label>
+          <div class="grid grid-2" style="align-items:end">
+            <div class="grid" style="gap:16px">
+            <label class="field"><span>Totale lavori a corpo € (vuoto = somma delle voci)</span><input name="totale_manuale" inputmode="decimal" autocomplete="off"></label>
+            <div class="field"><span id="lbl-sconto">Sconto sul totale lavori</span>
+              <div class="sconto" role="group" aria-labelledby="lbl-sconto">
+                <input name="sconto_valore" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Valore dello sconto">
+                <select name="sconto_tipo" aria-label="Tipo di sconto"><option value="percentuale">%</option><option value="importo">€</option></select>
+              </div>
+            </div>
+            <label class="field"><span>Oneri per la sicurezza €</span><input name="oneri_sicurezza" inputmode="decimal" value="0" autocomplete="off"></label>
+            <label class="field"><span>IVA</span>
+              <select name="iva_percentuale">
+                <option value="">Nessuna (importi IVA esclusa)</option>
+                <option value="4">4%</option>
+                <option value="10">10% (ristrutturazioni)</option>
+                <option value="22">22%</option>
+              </select>
+            </label>
+            </div>
+            <div class="tot" id="totali" aria-live="polite"></div>
+          </div>
+          <p class="alert" id="diff" hidden></p>
+          <div class="grid" style="gap:10px">
+            <p class="label" style="margin:0">Acconti già versati</p>
+            <ul class="acc" id="acc-list"></ul>
+            <div class="actions"><button class="btn" type="button" id="acc-aggiungi">+ Aggiungi acconto</button></div>
+          </div>
+        </div>
+
+        <div class="tile grid" style="gap:16px">
+          <h2>Condizioni generali</h2>
+          <p class="muted" style="margin:0">Modifica il testo di ogni condizione, toglila con × o aggiungine di nuove. Finiscono nel PDF nell'ordine indicato.</p>
+          <ol class="cond" id="cond-list"></ol>
+          <div class="actions"><button class="btn" type="button" id="cond-aggiungi">+ Aggiungi condizione</button></div>
+          <div class="actions">
+            <button class="btn" type="button" id="cond-predefinite">Salva come predefinite</button>
+            <button class="btn" type="button" id="cond-ripristina">Ripristina originali</button>
+            <span class="stato" id="stato-cond" aria-live="polite"></span>
+          </div>
+        </div>
+
+        <div class="tile grid" style="gap:16px">
+          <h2>Note</h2>
+          <label class="field"><span>Note aggiuntive (facoltative, sotto le condizioni)</span><textarea name="note"></textarea></label>
+        </div>
+
+        <div class="tile grid" style="gap:16px">
+          <h2>Foto dei lavori</h2>
+          <p class="muted" style="margin:0">Nel PDF finiscono in una galleria dopo le firme, due per riga. Fino a 24 foto.</p>
+          <ul class="gal" id="gal"></ul>
+          <div class="actions">
+            <label class="btn" for="foto-lavori">+ Aggiungi foto</label>
+            <input type="file" id="foto-lavori" accept="image/*" multiple class="visually-hidden">
+            <span class="muted" id="gal-info" aria-live="polite"></span>
+          </div>
+          <p class="alert error" id="err-gal" hidden role="alert"></p>
+        </div>
+
+        <p class="alert error" id="err-pdf" hidden role="alert"></p>
+        <div class="actions">
+          <button class="btn btn--ink" type="button" id="anteprima">Anteprima</button>
+          <button class="btn btn--flare" type="submit" id="crea">Scarica il PDF</button>
+          <button class="btn" type="button" id="salva-doc" title="Salva nell'archivio">Salva</button>
+          <button class="btn" type="button" id="nuovo">Nuovo</button>
+        </div>
+      </form>
+
+      <aside class="side" id="side" hidden>
+        <p class="label">Foto originale</p>
+        <img id="side-img" alt="Foto del conto scritto a mano, per il confronto">
+      </aside>
+    </div>
+  </section>
+</main>
+
+<dialog class="pv" id="anteprima-dlg" aria-labelledby="anteprima-nome">
+  <div class="pv-bar">
+    <p class="pv-title"><span class="label" style="margin:0">Anteprima</span><span id="anteprima-nome"></span></p>
+    <div class="actions">
+      <button class="btn btn--flare" type="button" id="anteprima-stampa">Stampa</button>
+      <button class="btn" type="button" id="anteprima-scarica">Scarica</button>
+      <button class="btn btn--ghost-inv" type="button" id="anteprima-chiudi">Chiudi</button>
+    </div>
+  </div>
+  <iframe id="anteprima-frame" title="Anteprima del PDF"></iframe>
+</dialog>
+<script src="/admin/rubrica.js?v=18"></script>
+<script src="/admin/comune.js?v=1"></script>
+<script src="/admin/app.js?v=23"></script>
+<script type="module" src="/assets/app/shell.js?v=2"></script>
+</body>
+</html>

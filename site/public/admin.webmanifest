@@ -1,0 +1,22 @@
+{
+  "name": "Romanazzi Domenico — Area riservata",
+  "short_name": "Romanazzi",
+  "description": "Gestione cantieri, rapportini, costi e preventivi dell'impresa Romanazzi Domenico.",
+  "lang": "it",
+  "id": "/admin",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#143039",
+  "theme_color": "#143039",
+  "icons": [
+    { "src": "/assets/img/brand/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/img/brand/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Rapportino di oggi", "url": "/admin/cantieri.html#rapportino" },
+    { "name": "Nuovo preventivo", "url": "/admin/preventivo.html" },
+    { "name": "Dashboard cantieri", "url": "/admin/cantieri.html#dashboard" }
+  ]
+}

@@ -12,6 +12,20 @@
         "site"
       ],
       "port": 8811
+    },
+    {
+      "name": "rd-next",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "site",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3010"
+      ],
+      "port": 3010
     }
   ]
 }

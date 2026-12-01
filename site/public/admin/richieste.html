@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Richieste | Romanazzi Domenico</title>
+<link rel="icon" href="/assets/img/brand/logo-rd.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Conti RD">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#143039">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Barlow:wght@400;700&amp;display=swap">
+<link rel="stylesheet" href="/assets/css/admin.css?v=48">
+<link rel="stylesheet" href="/assets/app/shell.css?v=2">
+<link rel="manifest" href="/admin.webmanifest">
+</head>
+<body class="g-body p-body">
+<div id="rd-shell" data-modulo="preventivi" data-pagina="richieste"></div>
+
+<main class="a-wrap">
+  <p class="label">Dal modulo del sito</p>
+  <h1>Richieste.</h1>
+
+  <div class="toolbar">
+    <label class="field"><span>Cerca</span><input type="search" id="q" placeholder="Nome, telefono o comune" autocomplete="off"></label>
+    <div class="seg" role="radiogroup" aria-label="Filtra per stato">
+      <label><input type="radio" name="f" value="" checked><span>Tutte</span></label>
+      <label><input type="radio" name="f" value="nuova"><span>Nuove</span></label>
+      <label><input type="radio" name="f" value="gestita"><span>Gestite</span></label>
+    </div>
+  </div>
+
+  <p class="alert error" id="err" hidden role="alert"></p>
+  <p class="muted" id="conteggio" aria-live="polite"></p>
+  <ul class="rubrica" id="lista"></ul>
+</main>
+<script src="/admin/richieste.js?v=2"></script>
+<script type="module" src="/assets/app/shell.js?v=2"></script>
+</body>
+</html>
