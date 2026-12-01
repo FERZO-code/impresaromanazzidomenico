@@ -20,7 +20,9 @@ export type DatiDashboard = {
     costo: number; manodopera: number; spese: number; ore: number; oreSenzaCosto: number; consuntivato: number;
     giorni: number; rapportini: number; attivi: number; cantieriTotali: number; daConsuntivare: number;
     mancanti: string[]; chiusi: number; margineConfermato: number | null; contratti: number; oggiFatto: boolean;
+    daFatturare: { valore: number; giornate: number; senzaPrezzo: number; eta: number | null };
   };
+  rendimento: { ora: Rend; prima: Rend | null; avanzamenti: { id: string; nome: string; contratto: number; valore: number; costo: number; avanz: number; costoSuContratto: number }[] };
   serie: { labels: string[]; manodopera: number[]; spese: number[]; consuntivato: number[] };
   perCategoria: Voce[];
   perOperaio: Voce[];
@@ -28,6 +30,13 @@ export type DatiDashboard = {
   produzione: { label: string; quantita: number; unita: string; giornate: number }[];
   ultimi: { id: string; data: string; cantiere: string; ore: number; lavori: number; spese: number }[];
   cantieri: { id: string; nome: string; stato: "attivo" | "sospeso" | "chiuso"; cliente: string; costo: number; consuntivato: number; daConsuntivare: number; contratto: number | null }[];
+};
+type N = number | null;
+export type Rend = {
+  valore: number; costiDiretti: number; generali: number; manodopera: number; spese: number; ore: number; oreSenzaCosto: number; copPrezzi: N;
+  cpi: N; contribuzione: N; netto: N; incManodopera: N; incSpese: N; resaOraria: N; costoOrario: N; mqGu: N; saturazione: N; copertura: N;
+  giorniFeriali: number; squadra: number;
+  perCantiere: { id: string; nome: string; valore: number; costo: number; ore: number; cpi: N; margine: N; resaOraria: N; contratto: N }[];
 };
 export interface GlassyDashboardProps {
   dati: (periodo: Periodo) => DatiDashboard;
@@ -204,13 +213,13 @@ function Panel({ title, subtitle, action, className = "", children }: { title: s
 type View = "panoramica" | "andamento" | "indicatori" | "cantieri";
 
 function Metric({ title, icon, value, format, detail, tone, badge, onClick }: {
-  title: string; icon: ReactNode; value: number; format?: CountFormat; detail: string; tone?: "teal" | "flare"; badge?: { text: string; attention?: boolean }; onClick?: () => void;
+  title: string; icon: ReactNode; value: number; format?: CountFormat; detail: string; tone?: "teal" | "flare"; badge?: { text: string; attention?: boolean; noArrow?: boolean }; onClick?: () => void;
 }) {
   return <article className="gd-metric" data-tone={tone} data-gd-enter onClick={onClick} style={onClick ? { cursor: "pointer" } : undefined}>
     <div className="gd-metric-head"><span>{title}</span><span className="gd-metric-icon" aria-hidden="true">{icon}</span></div>
     <strong className="gd-metric-value"><Counter value={value} format={format} /></strong>
     <div className="gd-metric-caption">
-      {badge && <span className="gd-delta" data-attention={badge.attention}>{badge.attention ? <ArrowDownRight aria-hidden="true" /> : <ArrowUpRight aria-hidden="true" />}{badge.text}</span>}
+      {badge && <span className="gd-delta" data-attention={badge.attention}>{badge.noArrow ? null : badge.attention ? <ArrowDownRight aria-hidden="true" /> : <ArrowUpRight aria-hidden="true" />}{badge.text}</span>}
       <span>{detail}</span>
     </div>
   </article>;
@@ -316,16 +325,119 @@ function Andamento({ d, scarica }: { d: DatiDashboard; scarica: () => void }) {
   </div>;
 }
 
+/* ---------- Rendimento: indicatori da controllo di gestione ----------
+   Ogni indicatore ha formula, soglie e una frase che dice cosa significa il numero. */
+type Tono = "ok" | "warn" | "bad" | "na";
+const euro2 = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format;
+const pc = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
+const dec = (v: number | null, n = 2) => (v == null ? "—" : v.toLocaleString("it-IT", { minimumFractionDigits: n, maximumFractionDigits: n }));
+const soglia = (v: number | null, buono: number, medio: number, alto = true): Tono =>
+  v == null ? "na" : alto ? (v >= buono ? "ok" : v >= medio ? "warn" : "bad") : (v <= buono ? "ok" : v <= medio ? "warn" : "bad");
+const TONO_LABEL: Record<Tono, string> = { ok: "Bene", warn: "Attenzione", bad: "Critico", na: "Dati insufficienti" };
+
+/* variazione rispetto al periodo precedente: in % per i valori, in punti per le percentuali */
+function Variazione({ ora, prima, punti, meglioAlto = true }: { ora: number | null; prima: number | null | undefined; punti?: boolean; meglioAlto?: boolean }) {
+  if (ora == null || prima == null || (!punti && prima === 0)) return null;
+  const d = punti ? (ora - prima) * 100 : (ora - prima) / Math.abs(prima) * 100;
+  if (Math.abs(d) < 0.5) return <span className="gd-var" data-tono="na">= come il periodo prima</span>;
+  const su = d > 0, buono = su === meglioAlto;
+  return <span className="gd-var" data-tono={buono ? "ok" : "bad"}>{su ? "▲" : "▼"} {su ? "+" : "−"}{Math.round(Math.abs(d))}{punti ? " pt" : "%"} sul periodo prima</span>;
+}
+
+function Kpi({ titolo, valore, tono, frase, formula, var: v }: { titolo: string; valore: string; tono: Tono; frase: string; formula: string; var?: ReactNode }) {
+  return <article className="gd-kpi-eng" data-tono={tono} data-gd-enter>
+    <header><span>{titolo}</span><b className="gd-tono">{TONO_LABEL[tono]}</b></header>
+    <strong>{valore}</strong>
+    {v}
+    <p>{frase}</p>
+    <small>{formula}</small>
+  </article>;
+}
+
+function Rendimento({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) {
+  const r = d.rendimento.ora, p = d.rendimento.prima, k = d.kpi;
+  const nota: string[] = [];
+  if (r.copPrezzi != null && r.copPrezzi < 0.999) nota.push(`solo il ${pc(r.copPrezzi)} dei lavori del periodo ha un prezzo noto: il valore prodotto è sottostimato (i prezzi arrivano da consuntivi e preventivi)`);
+  if (r.oreSenzaCosto > 0) nota.push(`${numero.format(r.oreSenzaCosto)} h di operai senza costo orario: i costi sono sottostimati`);
+  const cpiT = soglia(r.cpi, 1.25, 1);
+  const contrT = soglia(r.contribuzione, 0.25, 0.1);
+  const nettoT = soglia(r.netto, 0.15, 0.05);
+  const manT = soglia(r.incManodopera, 0.4, 0.55, false);
+  const satT = soglia(r.saturazione, 0.85, 0.65);
+  const copT = soglia(r.copertura, 0.95, 0.8);
+  const etaT = k.daFatturare.eta == null ? (k.daFatturare.giornate ? "na" : "ok") : soglia(k.daFatturare.eta, 20, 45, false);
+  const resaT: Tono = r.resaOraria == null || r.costoOrario == null ? "na" : soglia(r.resaOraria / r.costoOrario, 1.6, 1.2);
+
+  return <>
+    {nota.length > 0 && <p className="gd-eng-nota">⚠ Affidabilità: {nota.join("; ")}.</p>}
+    <div className="gd-eng-grid">
+      <Kpi titolo="Indice di rendimento" valore={r.cpi == null ? "—" : `${dec(r.cpi)} €`} tono={cpiT}
+        frase={r.cpi == null ? "Servono lavori con prezzo e costi nel periodo." : r.cpi >= 1 ? `Ogni euro speso in cantiere ha prodotto ${dec(r.cpi)} € di lavoro.` : `Ogni euro speso ha prodotto solo ${dec(r.cpi)} €: si lavora in perdita.`}
+        formula="Valore prodotto ÷ costi diretti (manodopera + spese di cantiere). Obiettivo ≥ 1,25"
+        var={<Variazione ora={r.cpi} prima={p?.cpi} />} />
+      <Kpi titolo="Margine di contribuzione" valore={pc(r.contribuzione)} tono={contrT}
+        frase={r.contribuzione == null ? "Nessun valore prodotto nel periodo." : `Su 100 € di lavoro fatto ne restano ${Math.round(r.contribuzione * 100)} per coprire i costi generali e guadagnare.`}
+        formula="(Valore prodotto − costi diretti) ÷ valore prodotto. Obiettivo ≥ 25%"
+        var={<Variazione ora={r.contribuzione} prima={p?.contribuzione} punti />} />
+      <Kpi titolo="Margine netto" valore={pc(r.netto)} tono={nettoT}
+        frase={r.netto == null ? "Nessun valore prodotto nel periodo." : `Dopo anche i costi generali (${euro(r.generali)}: cassa edile, assicurazioni, consulenze…) resta il ${pc(r.netto)}.`}
+        formula="(Valore prodotto − costi diretti − costi generali) ÷ valore prodotto. Obiettivo ≥ 15%"
+        var={<Variazione ora={r.netto} prima={p?.netto} punti />} />
+      <Kpi titolo="Resa oraria" valore={r.resaOraria == null ? "—" : `${euro2(r.resaOraria)}/h`} tono={resaT}
+        frase={r.resaOraria == null ? "Servono ore e lavori con prezzo." : r.costoOrario == null ? "Manca il costo orario degli operai per il confronto." :
+          `Un'ora di lavoro produce ${euro2(r.resaOraria)} e costa ${euro2(r.costoOrario)}: rende ${dec(r.resaOraria / r.costoOrario, 1)} volte il suo costo.`}
+        formula="Valore prodotto ÷ ore lavorate, confrontato con il costo medio di un'ora. Obiettivo ≥ 1,6 volte"
+        var={<Variazione ora={r.resaOraria} prima={p?.resaOraria} />} />
+      <Kpi titolo="Incidenza manodopera" valore={pc(r.incManodopera)} tono={manT}
+        frase={r.incManodopera == null ? "Nessun valore prodotto nel periodo." : `${pc(r.incManodopera)} del valore prodotto se ne va in manodopera${r.incSpese != null ? `, ${pc(r.incSpese)} in materiali e spese` : ""}.`}
+        formula="Costo manodopera ÷ valore prodotto. Obiettivo ≤ 40%"
+        var={<Variazione ora={r.incManodopera} prima={p?.incManodopera} punti meglioAlto={false} />} />
+      <Kpi titolo="Produttività posa" valore={r.mqGu == null ? "—" : `${dec(r.mqGu, 1)} m²`} tono={r.mqGu == null ? "na" : "ok"}
+        frase={r.mqGu == null ? "Nessun lavoro in m² nel periodo." : `In una giornata di 8 ore un operaio realizza in media ${dec(r.mqGu, 1)} m² (tutte le lavorazioni in m²).`}
+        formula="m² realizzati ÷ giornate-uomo (ore ÷ 8). Confrontalo nel tempo"
+        var={<Variazione ora={r.mqGu} prima={p?.mqGu} />} />
+      <Kpi titolo="Saturazione squadra" valore={pc(r.saturazione)} tono={satT}
+        frase={r.saturazione == null ? "Servono operai attivi e giorni lavorativi nel periodo." : `Su ${numero.format(r.squadra * r.giorniFeriali * 8)} ore disponibili (${r.squadra} operai × ${r.giorniFeriali} giorni feriali) ne sono state lavorate ${numero.format(r.ore)}.`}
+        formula="Ore lavorate ÷ (operai attivi × giorni feriali × 8). Obiettivo ≥ 85%"
+        var={<Variazione ora={r.saturazione} prima={p?.saturazione} punti />} />
+      <Kpi titolo="Lavoro da consuntivare" valore={euro(k.daFatturare.valore)} tono={etaT}
+        frase={!k.daFatturare.giornate ? "Tutto il lavoro fatto è già nei conti." : `Lavoro fatto e non ancora nei conti${k.daFatturare.eta != null ? `, fermo in media da ${k.daFatturare.eta} giorni` : ""}${k.daFatturare.senzaPrezzo ? ` (${k.daFatturare.senzaPrezzo} giornate senza prezzo escluse)` : ""}.`}
+        formula="Quantità non consuntivate × prezzo noto, a oggi. Età media obiettivo ≤ 20 giorni" />
+      <Kpi titolo="Copertura rapportini" valore={pc(r.copertura)} tono={copT}
+        frase={r.copertura == null ? "Nessun giorno lavorativo nel periodo." : r.copertura >= 0.999 ? "Ogni giorno feriale ha il suo rapportino: i numeri sono completi." : `${Math.max(0, r.giorniFeriali - Math.round((r.copertura) * r.giorniFeriali))} giorni feriali senza rapportino: i numeri qui sopra sono incompleti.`}
+        formula="Giorni feriali con rapportino ÷ giorni feriali del periodo. Obiettivo ≥ 95%" />
+    </div>
+
+    <div className="gd-analytics-grid">
+      <Panel title="Rendimento per cantiere" subtitle="Nel periodo: valore prodotto, costi diretti e indice di rendimento">
+        {r.perCantiere.length ? <div className="gd-eng-tab" role="table" aria-label="Rendimento per cantiere">
+          <div role="row" className="gd-eng-th"><span role="columnheader">Cantiere</span><span role="columnheader">Valore</span><span role="columnheader">Costi</span><span role="columnheader">Indice</span><span role="columnheader">Margine</span></div>
+          {r.perCantiere.slice(0, 10).map(c => <button type="button" role="row" key={c.id} onClick={() => vai("#cantiere/" + c.id)}>
+            <span role="cell"><b>{c.nome}</b><small>{c.resaOraria != null ? `${euro2(c.resaOraria)}/h · ` : ""}{numero.format(c.ore)} h</small></span>
+            <span role="cell">{euro(c.valore)}</span><span role="cell">{euro(c.costo)}</span>
+            <span role="cell"><i className="gd-tono" data-tono={soglia(c.cpi, 1.25, 1)}>{dec(c.cpi)}</i></span>
+            <span role="cell">{pc(c.margine)}</span>
+          </button>)}
+        </div> : <p className="gd-empty">Nessun lavoro nel periodo.</p>}
+      </Panel>
+      <Panel title="Avanzamento sui contratti" subtitle="Cantieri aperti: lavoro fatto e costi rispetto all'importo del contratto">
+        {d.rendimento.avanzamenti.length ? <div className="gd-avanz-list">{d.rendimento.avanzamenti.map(a => {
+          const t: Tono = a.costoSuContratto > a.avanz + 0.1 ? "bad" : a.costoSuContratto > a.avanz * 0.8 ? "warn" : "ok";
+          return <button type="button" key={a.id} onClick={() => vai("#cantiere/" + a.id)} data-tono={t}>
+            <span className="gd-avanz-h"><b>{a.nome}</b><small>{euro(a.contratto)}</small></span>
+            <span className="gd-avanz-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, a.avanz * 100)}%` }} /><em style={{ left: `${Math.min(100, a.costoSuContratto * 100)}%` }} /></span>
+            <small>Fatto {pc(a.avanz)} · speso {pc(a.costoSuContratto)} del contratto{t === "bad" ? " — i costi corrono più del lavoro" : t === "warn" ? " — costi vicini al lavoro fatto" : ""}</small>
+          </button>; })}</div>
+          : <p className="gd-empty">Inserisci l'importo del contratto nei cantieri per vedere l'avanzamento.</p>}
+      </Panel>
+    </div>
+  </>;
+}
+
 function Indicatori({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) {
   const k = d.kpi;
   return <div className="gd-analytics">
-    <div className="gd-metric-grid">
-      <Metric title="Giornate-uomo" icon={<Users />} value={k.ore / 8} tone="teal" detail={k.giorni ? `${numero.format(k.ore / k.giorni)} h medie al giorno` : "Ore lavorate divise per 8"} />
-      <Metric title="Costo medio al giorno" icon={<Wallet />} value={k.giorni ? k.costo / k.giorni : 0} format="euro" detail="Quanto costa una giornata dell'impresa" />
-      <Metric title="Consuntivato per ora" icon={<CircleDollarSign />} value={k.ore ? k.consuntivato / k.ore : 0} format="euro" detail="Quanto rende in media un'ora di lavoro" />
-      <Metric title="Ore senza costo" icon={<HardHat />} value={k.oreSenzaCosto} format="ore" detail="Operai senza costo orario: non entrano nei costi"
-        badge={k.oreSenzaCosto ? { text: "imposta il costo", attention: true } : undefined} onClick={() => vai("#operai")} />
-    </div>
+    <Rendimento d={d} vai={vai} />
     <div className="gd-analytics-grid">
       <Panel title="Costi per cantiere" subtitle="Manodopera e spese del periodo · tocca due volte per aprire il cantiere">
         <StackChart title="Costi per cantiere" labels={["Manodopera", "Spese"]} tones={["ink", "coral"]} format={euro}

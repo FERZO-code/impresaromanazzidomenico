@@ -41,18 +41,27 @@ export async function POST(request) {
 }
 
 /* Conto nato da un consuntivo del gestionale: se nell'editor cambi descrizione o unità
-   di una riga collegata, la modifica torna al consuntivo e ai rapportini da cui arriva. */
+   di una riga collegata, la modifica torna al consuntivo e ai rapportini da cui arriva.
+   Torna al consuntivo anche il prezzo unitario: il gestionale lo usa per stimare
+   quanto vale il lavoro non ancora consuntivato. */
 async function allineaOrigine(d) {
   const k = await leggiGestione(d.consuntivo_id);
   if (!k || k.tipo !== "consuntivo") return;
   const cambi = [];
+  let prezzi = false;
   for (const v of d.voci) {
     const g = v.rif && k.righe.find((x) => x.id === v.rif);
-    if (!g || !v.descrizione || (g.descrizione === v.descrizione && g.unita === v.unita)) continue;
+    if (!g) continue;
+    const p = Number.isFinite(v.prezzo_unitario) ? v.prezzo_unitario : null;
+    if (p !== (g.prezzo_unitario ?? null)) { g.prezzo_unitario = p; prezzi = true; }
+    if (!v.descrizione || (g.descrizione === v.descrizione && g.unita === v.unita)) continue;
     g.descrizione = v.descrizione; g.unita = v.unita;
     cambi.push(g);
   }
-  if (!cambi.length) return;
+  if (!cambi.length) {
+    if (prezzi) { k.aggiornato = new Date().toISOString(); await salvaGestione([k]); }
+    return;
+  }
   const ora = new Date().toISOString(), rapportini = new Map();
   for (const g of cambi) for (const o of g.origini) {
     const r = rapportini.get(o.rapportino_id) || (await leggiGestione(o.rapportino_id));

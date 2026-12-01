@@ -169,8 +169,112 @@
 
 
   /* ---------- dati per la dashboard React (window.RDDashboard) ---------- */
+  /* ---------- prezzi noti dei lavori ----------
+     Il prezzo di un lavoro (descrizione + unità) si prende, in ordine: dai consuntivi dello stesso cantiere,
+     dal preventivo del cantiere (se è già stato letto), dai consuntivi degli altri cantieri. */
+  function listino() {
+    var tutti = {}, perCant = {};
+    G.consuntivi.slice().sort(function (a, b) { return (a.data || '').localeCompare(b.data || ''); }).forEach(function (k) {
+      k.righe.forEach(function (g) { if (g.prezzo_unitario == null) return; var key = chiaveLav(g); tutti[key] = g.prezzo_unitario; (perCant[k.cantiere_id] || (perCant[k.cantiere_id] = {}))[key] = g.prezzo_unitario; });
+    });
+    return function (cid, l) {
+      var key = chiaveLav(l), p = (perCant[cid] || {})[key];
+      var c = p == null && cantiere(cid), prev = c && vociPrev[c.preventivo_id];
+      if (prev) prev.forEach(function (v) { if (p == null && v.prezzo_unitario != null && norm(v.descrizione) + '|' + (v.unita || '') === key) p = v.prezzo_unitario; });
+      return p == null ? (tutti[key] == null ? null : tutti[key]) : p;
+    };
+  }
+  /* Quanto vale il lavoro già fatto ma non ancora in un consuntivo, e da quanti giorni aspetta (media pesata sul valore). */
+  function valoreDaConsuntivare(prezzo) {
+    prezzo = prezzo || listino();
+    var out = { valore: 0, giornate: 0, senzaPrezzo: 0, eta: null }, pesi = 0, adesso = new Date(oggi() + 'T12:00:00');
+    G.rapportini.forEach(function (r) {
+      r.lavori.forEach(function (l) {
+        if (consDi(l).length || !l.quantita) return;
+        var p = prezzo(r.cantiere_id, l);
+        out.giornate++;
+        if (p == null) { out.senzaPrezzo++; return; }
+        var v = p * l.quantita; out.valore += v;
+        pesi += v * Math.max(0, (adesso - new Date(r.data + 'T12:00:00')) / 864e5);
+      });
+    });
+    out.eta = out.valore > 0 ? Math.round(pesi / out.valore) : null;
+    out.valore = r2(out.valore);
+    return out;
+  }
+  /* giorni feriali (lun–ven) in un intervallo */
+  function feriali(da, a) {
+    if (!da || !a || da > a) return 0;
+    var n = 0, d = new Date(da + 'T12:00:00'), fine = new Date(a + 'T12:00:00');
+    for (; d <= fine; d.setDate(d.getDate() + 1)) if (d.getDay() % 6) n++;
+    return n;
+  }
+  /* periodo precedente della stessa lunghezza (per il confronto) */
+  function periodoPrima(p) {
+    if (!p.da) return null;
+    var da = new Date(p.da + 'T12:00:00'), a = new Date(p.a + 'T12:00:00'), giorni = Math.round((a - da) / 864e5) + 1;
+    var iso = function (x) { return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    var a2 = new Date(da); a2.setDate(a2.getDate() - 1); var da2 = new Date(a2); da2.setDate(da2.getDate() - giorni + 1);
+    return { da: iso(da2), a: iso(a2) };
+  }
+  /* Indicatori di rendimento di un periodo: valore prodotto (quantità × prezzo, anche se non ancora consuntivato)
+     confrontato con i costi diretti (manodopera + spese dei cantieri), più produttività, saturazione e qualità dei dati. */
+  function rendimento(p, prezzo) {
+    var R = riepilogo(function (r) { return nelPeriodo(r.data, p); });
+    var x = { valore: 0, lavori: 0, prezzati: 0, mq: 0 };
+    var perCant = {};
+    G.rapportini.forEach(function (r) {
+      if (!nelPeriodo(r.data, p)) return;
+      var pc = perCant[r.cantiere_id] || (perCant[r.cantiere_id] = { valore: 0, manodopera: 0, spese: 0, ore: 0 });
+      r.ore.forEach(function (o) { pc.ore += o.ore; var c = costoOre(o); if (c != null) pc.manodopera += c; });
+      r.spese.forEach(function (s) { pc.spese += s.importo; });
+      r.lavori.forEach(function (l) {
+        if (!l.quantita) return;
+        x.lavori++; if (l.unita === 'mq') x.mq += l.quantita;
+        var pr = prezzo(r.cantiere_id, l); if (pr == null) return;
+        x.prezzati++; x.valore += pr * l.quantita; pc.valore += pr * l.quantita;
+      });
+    });
+    G.costi.forEach(function (c) { if (c.cantiere_id && nelPeriodo(c.data, p)) (perCant[c.cantiere_id] || (perCant[c.cantiere_id] = { valore: 0, manodopera: 0, spese: 0, ore: 0 })).spese += c.importo; });
+    var diretti = R.costo - R.generali, oreCosto = R.ore - R.oreSenzaCosto;
+    var primo = G.rapportini.reduce(function (m, r) { return !m || r.data < m ? r.data : m; }, '');
+    var da = p.da || primo, a = p.a || oggi();
+    var fer = feriali(da, a > oggi() ? oggi() : a);
+    var giorniFeriali = Object.keys(R.giorni).filter(function (d) { return new Date(d + 'T12:00:00').getDay() % 6; }).length;
+    var squadra = G.operai.filter(function (o) { return o.attivo; }).length;
+    var div = function (n, d) { return d > 0 ? n / d : null; };
+    return {
+      valore: r2(x.valore), costiDiretti: r2(diretti), generali: r2(R.generali), manodopera: r2(R.manodopera), spese: r2(R.spese - R.generali), ore: R.ore,
+      oreSenzaCosto: R.oreSenzaCosto, copPrezzi: div(x.prezzati, x.lavori),
+      cpi: div(x.valore, diretti),                                    /* valore prodotto per ogni euro di costo diretto */
+      contribuzione: div(x.valore - diretti, x.valore),               /* margine di contribuzione sul valore prodotto */
+      netto: div(x.valore - diretti - R.generali, x.valore),          /* dopo anche i costi generali dell'impresa */
+      incManodopera: div(R.manodopera, x.valore),
+      incSpese: div(R.spese - R.generali, x.valore),
+      resaOraria: div(x.valore, R.ore),                               /* valore prodotto per ora lavorata */
+      costoOrario: div(R.manodopera, oreCosto),                       /* costo medio di un'ora di manodopera */
+      mqGu: div(x.mq, R.ore / 8),                                     /* m² per giornata-uomo (8 h) */
+      saturazione: div(R.ore, squadra * fer * 8),                     /* ore lavorate / ore disponibili della squadra */
+      copertura: div(giorniFeriali, fer),                             /* giorni feriali con almeno un rapportino */
+      giorniFeriali: fer, squadra: squadra,
+      perCantiere: Object.keys(perCant).map(function (id) {
+        var v = perCant[id], c = cantiere(id), costo = v.manodopera + v.spese;
+        return { id: id, nome: c ? c.nome : 'Cantiere eliminato', valore: r2(v.valore), costo: r2(costo), ore: v.ore, cpi: div(v.valore, costo), margine: costo > 0 ? div(v.valore - costo, v.valore) : null,
+          resaOraria: div(v.valore, v.ore), contratto: c && c.importo_contratto || null };
+      }).sort(function (a2, b) { return b.valore - a2.valore; }),
+    };
+  }
+  /* avanzamento economico di ogni cantiere aperto: valore prodotto da sempre / importo del contratto */
+  function avanzamenti(prezzo) {
+    return G.cantieri.filter(function (c) { return c.stato !== 'chiuso' && c.importo_contratto > 0; }).map(function (c) {
+      var v = 0; G.rapportini.forEach(function (r) { if (r.cantiere_id === c.id) r.lavori.forEach(function (l) { var p = prezzo(c.id, l); if (p != null && l.quantita) v += p * l.quantita; }); });
+      var x = perCantiere(c.id);
+      return { id: c.id, nome: c.nome, contratto: c.importo_contratto, valore: r2(v), costo: r2(x.costo), avanz: v / c.importo_contratto, costoSuContratto: x.costo / c.importo_contratto };
+    }).sort(function (a, b) { return b.avanz - a.avanz; });
+  }
   function datiDashboard(k) {
     var p = intervallo(k), R = riepilogo(function (r) { return nelPeriodo(r.data, p); });
+    var prezzo = listino(), pp = periodoPrima(p);
     var perMese = !p.da || (new Date(p.a) - new Date(p.da)) / 864e5 > 62, b = {};
     var bucket = function (d) { var key = perMese ? d.slice(0, 7) : d; return b[key] || (b[key] = { m: 0, s: 0, c: 0 }); };
     G.rapportini.forEach(function (r) {
@@ -193,8 +297,11 @@
       kpi: { costo: R.costo, manodopera: R.manodopera, spese: R.spese, ore: R.ore, oreSenzaCosto: R.oreSenzaCosto, consuntivato: R.consuntivato,
         giorni: Object.keys(R.giorni).length, rapportini: R.rapportini, attivi: G.cantieri.filter(function (c) { return c.stato === 'attivo'; }).length,
         cantieriTotali: G.cantieri.length, daConsuntivare: tutti.daConsuntivare, mancanti: giorniMancanti(), chiusi: chiusi.length,
+        daFatturare: valoreDaConsuntivare(prezzo),
         margineConfermato: chiusi.length ? mC : null, oggiFatto: G.rapportini.some(function (r) { return r.data === oggi(); }),
         contratti: G.cantieri.filter(function (c) { return c.stato !== 'chiuso'; }).reduce(function (a, c) { return a + (c.importo_contratto || 0); }, 0) },
+      rendimento: { ora: rendimento(p, prezzo), prima: (function () { var x = pp && rendimento(pp, prezzo); return x && x.ore > 0 ? x : null; })(), /* confronto solo se il periodo prima ha dati */
+        avanzamenti: avanzamenti(prezzo) },
       serie: { labels: keys.map(lab), manodopera: keys.map(function (x) { return b[x].m; }), spese: keys.map(function (x) { return b[x].s; }), consuntivato: keys.map(function (x) { return b[x].c; }) },
       perCategoria: Object.keys(R.perCat).map(function (x) { return { label: speseLabel(x), value: R.perCat[x] }; }),
       perOperaio: Object.keys(R.perOperaio).map(function (x) { var o = operaio(x); return { label: o ? o.nome : 'Operaio eliminato', value: R.perOperaio[x] }; }),
@@ -1347,6 +1454,10 @@
     window.addEventListener('rd:pronto', function () { ok(); }, { once: true });
     setTimeout(ok, 6000);
   });
-  carica().then(squadraIniziale).then(function () { return guscio; }).then(render).then(fineCaricamento)
+  /* prezzi dei preventivi dei cantieri aperti: servono a dare un valore al lavoro non ancora consuntivato */
+  var prezziPreventivi = function () {
+    return Promise.all(G.cantieri.filter(function (c) { return c.stato !== 'chiuso' && c.preventivo_id; }).map(function (c) { return caricaVociPreventivo(c.id); }));
+  };
+  carica().then(squadraIniziale).then(function () { return Promise.all([guscio, prezziPreventivi()]); }).then(render).then(fineCaricamento)
     .catch(function (e) { fineCaricamento(); main.innerHTML = ''; errore(e.message); });
 })();
