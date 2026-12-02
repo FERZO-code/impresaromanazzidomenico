@@ -1056,3 +1056,30 @@ div.g-body { isolation: isolate; min-height: 100svh; }
 .g-righe[data-spese] .g-qu > * { width: 100%; min-width: 0; box-sizing: border-box; }
 .g-righe[data-spese] .g-qu .g-iva { min-width: 0; padding-inline: 6px; }
 .g-righe[data-spese] .g-qu .del { width: 44px; }
+/* consuntivo: costi riaddebitati */
+.g-ricarico { max-width: 220px; margin: 0 0 8px; }
+.g-st--doppio { background: var(--g-rosso, #c4271b) !important; color: #fff !important; }
+
+/* editor: IVA per voce e bene significativo */
+@media (min-width: 761px) { .voci .c-iva { width: 92px; } }
+.voci td.iva select { width: 100%; }
+.voci td.iva .bs { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: .72rem; font-weight: 800; letter-spacing: .04em; color: var(--ash); cursor: help; }
+.voci td.iva .bs[hidden] { display: none; }
+.voci td.iva .bs input { width: 16px; height: 16px; }
+.tot .iva-imp span:first-child { font-weight: 700; }
+.tot .iva-riga span:first-child { font-size: .92em; }
+
+/* editor: con la colonna IVA la tabella delle voci serve larga. Quando lo spazio del riquadro è poco
+   (telefono, o computer con barra laterale e finestra stretta) ogni voce diventa una piastrella. */
+.tile:has(> .voci) { container-type: inline-size; container-name: voci; }
+@container voci (max-width: 900px) {
+  .voci thead { display: none; }
+  .voci, .voci tbody, .voci tr, .voci td { display: block; }
+  .voci tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--gl-line, var(--ink)); border-radius: 16px; background: rgb(255 253 250 / 60%); }
+  .voci tr:nth-child(even) td { background: none; }
+  .voci td { border: 0; padding: 0; }
+  .voci td.desc { grid-column: 1 / -1; }
+  .voci td[data-l]::before { content: attr(data-l); display: block; font-size: .78rem; font-weight: 700; color: var(--ash); margin-bottom: 4px; }
+  .voci td.azioni { grid-column: 1 / -1; display: flex; gap: 4px; }
+  .voci .azioni .mv, .voci .azioni .del { flex: 1; height: 44px; }
+}

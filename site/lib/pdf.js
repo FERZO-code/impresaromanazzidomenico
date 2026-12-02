@@ -245,9 +245,15 @@ async function disegna(d, scala) {
   y += 26;
 
   const descW = cols[1][1] - 16;
+  /* con più aliquote nello stesso documento, ogni voce dice la sua (e se è un bene significativo) */
+  const docAl = typeof d.iva_percentuale === "number" ? d.iva_percentuale : null;
+  const misto = (d.voci || []).some((v) => (typeof v.iva === "number" && v.iva !== docAl) || v.bs);
   (d.voci || []).forEach((v, i) => {
     const tit = wrap(v.descrizione || "—", descW, "bold", 14);
-    const det = v.dettaglio && v.dettaglio.trim() ? wrap(v.dettaglio.trim(), descW, "regular", 12.8) : [];
+    const al = typeof v.iva === "number" ? v.iva : docAl;
+    const notaIva = misto ? [v.bs && al === 10 ? "Bene significativo (IVA 10% fino alla quota agevolata, il resto 22%)" : al === null ? "Senza IVA" : `IVA ${al}%`] : [];
+    const testoDet = [v.dettaglio && v.dettaglio.trim(), ...notaIva].filter(Boolean).join(" · ");
+    const det = testoDet ? wrap(testoDet, descW, "regular", 12.8) : [];
     const ultima = 23 + (tit.length - 1) * 20 + (det.length ? 21 + (det.length - 1) * 18 : 0);
     const h = ultima + 14.5; // nel modello le righe sono alte 37,5 px
     if (y + h > LIM) { footer(FRULE); newPage(); y = TOP; }
@@ -274,7 +280,10 @@ async function disegna(d, scala) {
   const righeTot = [["Totale lavori", euro(t.lavori)]];
   if (t.sconto > 0) righeTot.push([t.scontoPerc !== null ? `Sconto ${qta(t.scontoPerc)}%` : "Sconto", "− " + euro(t.sconto)]);
   righeTot.push(["Oneri per la sicurezza", euro(t.oneri)]);
-  if (t.aliquota !== null) righeTot.push([`IVA ${qta(t.aliquota)}%`, euro(t.iva)]);
+  /* IVA: una riga per aliquota (con la base imponibile quando le aliquote sono più di una) */
+  const conAliquota = t.righeIva.filter((r) => r.aliquota !== null);
+  conAliquota.forEach((r) => righeTot.push([conAliquota.length > 1 || t.righeIva.length > 1
+    ? `IVA ${qta(r.aliquota)}% su ${euro(r.imponibile).replace(/,\d\d(?=\s*€?$)/, "")}` : `IVA ${qta(r.aliquota)}%`, euro(r.iva)]));
   /* acconti già versati: righe sotto il totale e un secondo blocco "da saldare" */
   const totH = righeTot.length * 29 + 1 + 54 + (t.acconti.length ? t.acconti.length * 29 + 55 : 0);
   const bloccoH = Math.max(condH, totH);
@@ -293,7 +302,7 @@ async function disegna(d, scala) {
   const by = y + righeTot.length * 29 + 1;
   box(491, by, 250, 54, C.petrolio);
   text("TOTALE", 501, by + 29, { f: "cond", size: 20, color: C.white, ls: 20 * 0.02 });
-  text(t.aliquota === null ? "IVA ESCLUSA" : "IVA INCLUSA", 501, by + 44, { f: "semibold", size: 9.06, color: C.ivaNote, ls: 9.06 * 0.1 });
+  text(!t.conIva ? "IVA ESCLUSA" : "IVA INCLUSA", 501, by + 44, { f: "semibold", size: 9.06, color: C.ivaNote, ls: 9.06 * 0.1 });
   text(euro(t.totale), 733, by + 35, { f: "cond", size: 20, color: C.flare, align: "right" });
   if (t.acconti.length) {
     t.acconti.forEach((a, i) => {

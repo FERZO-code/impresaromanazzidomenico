@@ -254,10 +254,13 @@
     tr.innerHTML =
       '<td class="desc" data-l="Descrizione"><textarea class="tit" rows="1" aria-label="Descrizione"></textarea>' +
       '<textarea class="det" rows="1" placeholder="Dettaglio (facoltativo)" aria-label="Dettaglio della voce"></textarea></td>' +
-      '<td data-l="U.M."><select aria-label="Unità di misura">' + window.RD_OPZIONI_UM(v.unita != null ? v.unita : 'mq') + '</select></td>' +
+      '<td data-l="U.M."><select class="um" aria-label="Unità di misura">' + window.RD_OPZIONI_UM(v.unita != null ? v.unita : 'mq') + '</select></td>' +
       '<td class="num" data-l="Q.tà"><input inputmode="decimal" aria-label="Quantità"></td>' +
       '<td class="num" data-l="Prezzo €"><input inputmode="decimal" aria-label="Prezzo unitario"></td>' +
       '<td class="num" data-l="Importo €"><input inputmode="decimal" aria-label="Importo"></td>' +
+      /* IVA della voce: vuota = quella del documento; "bene significativo" = regola del 10%/22% */
+      '<td class="iva" data-l="IVA"><select class="iva-sel" aria-label="IVA della voce"><option value="">Doc.</option><option value="0">0%</option><option value="4">4%</option><option value="10">10%</option><option value="22">22%</option></select>' +
+      '<label class="bs" title="Bene significativo (sanitari, rubinetteria, infissi, caldaie…): al 10% solo fino alla differenza tra il totale dei lavori e il suo valore, il resto al 22%"><input type="checkbox" class="bs-chk"> B.S.</label></td>' +
       '<td class="azioni"><button class="mv" type="button" data-mv="-1" aria-label="Sposta la voce su">↑</button>' +
       '<button class="mv" type="button" data-mv="1" aria-label="Sposta la voce giù">↓</button>' +
       '<button class="del" type="button" aria-label="Rimuovi voce">×</button></td>';
@@ -269,18 +272,21 @@
     f.q.value = fmtNum(v.quantita);
     f.p.value = fmtNum(v.prezzo_unitario);
     f.imp.value = fmtNum(v.importo);
+    f.iva.value = v.iva != null ? String(v.iva) : '';
+    f.bs.checked = v.bs === true;
     righe.appendChild(tr);
     aggiornaFrecce();
     return tr;
   }
 
   function campi(tr) {
-    var i = tr.querySelectorAll('input');
-    return { tit: tr.querySelector('.tit'), det: tr.querySelector('.det'), um: tr.querySelector('select'), q: i[0], p: i[1], imp: i[2] };
+    var i = tr.querySelectorAll('input[inputmode]');
+    return { tit: tr.querySelector('.tit'), det: tr.querySelector('.det'), um: tr.querySelector('select.um'), q: i[0], p: i[1], imp: i[2], iva: tr.querySelector('.iva-sel'), bs: tr.querySelector('.bs-chk') };
   }
   function leggiRiga(tr) {
     var f = campi(tr);
-    return { descrizione: f.tit.value.trim(), dettaglio: f.det.value.trim(), unita: f.um.value, quantita: parseNum(f.q.value), prezzo_unitario: parseNum(f.p.value), importo: parseNum(f.imp.value), rif: tr.dataset.rif || '' };
+    return { descrizione: f.tit.value.trim(), dettaglio: f.det.value.trim(), unita: f.um.value, quantita: parseNum(f.q.value), prezzo_unitario: parseNum(f.p.value), importo: parseNum(f.imp.value), rif: tr.dataset.rif || '',
+      iva: f.iva.value === '' ? null : Number(f.iva.value), bs: f.bs.checked };
   }
 
   function leggiForm() {
@@ -315,7 +321,7 @@
   function aggiorna() {
     var imponibile = 0;
     Array.prototype.forEach.call(righe.children, function (tr) {
-      var v = leggiRiga(tr), imp = tr.querySelectorAll('input')[2];
+      var v = leggiRiga(tr), imp = campi(tr).imp;
       if (v.quantita != null && v.prezzo_unitario != null) {
         var calc = r2(v.quantita * v.prezzo_unitario);
         imp.value = calc.toFixed(2).replace('.', ','); imp.readOnly = true; imp.title = 'Calcolato da quantità × prezzo';
@@ -326,25 +332,22 @@
       }
     });
     var somma = r2(imponibile);
-    var manuale = parseNum(form.elements.totale_manuale.value);
-    var lavori = manuale != null ? r2(manuale) : somma;
-    var oneri = parseNum(form.elements.oneri_sicurezza.value) || 0;
-    var sv = parseNum(form.elements.sconto_valore.value) || 0, sp = null, sconto = 0;
-    if (sv > 0) {
-      if (form.elements.sconto_tipo.value === 'importo') sconto = r2(Math.min(sv, Math.max(lavori, 0)));
-      else { sp = Math.min(sv, 100); sconto = r2(lavori * sp / 100); }
-    }
-    imponibile = r2(lavori - sconto + oneri);
-    var al = parseNum(form.elements.iva_percentuale.value);
-    var iva = al == null ? 0 : r2(imponibile * al / 100);
-    var tot = r2(imponibile + iva);
+    /* stesso calcolo del PDF (window.RD_TOTALI in comune.js): IVA divisa per aliquota */
+    var dd = leggiForm(), t = window.RD_TOTALI(dd);
+    imponibile = t.imponibile;
+    var tot = t.totale, lavori = t.lavori, sconto = t.sconto, sp = t.scontoPerc, oneri = t.oneri;
     form.elements.totale_manuale.placeholder = EUR.format(somma);
+    var piu = t.righeIva.length > 1;
     $('#totali').innerHTML =
       '<div><span>Totale lavori</span><span>' + EUR.format(lavori) + '</span></div>' +
       (sconto > 0 ? '<div><span>Sconto' + (sp != null ? ' ' + fmtNum(sp) + '%' : '') + '</span><span>− ' + EUR.format(sconto) + '</span></div>' : '') +
       '<div><span>Oneri per la sicurezza</span><span>' + EUR.format(oneri) + '</span></div>' +
-      (al == null ? '' : '<div><span>IVA ' + fmtNum(al) + '%</span><span>' + EUR.format(iva) + '</span></div>') +
-      '<div class="big"><span>Totale ' + (al == null ? 'IVA esclusa' : 'IVA inclusa') + '</span><b>' + EUR.format(tot) + '</b></div>';
+      (piu ? '<div class="iva-imp"><span>Imponibile</span><span>' + EUR.format(imponibile) + '</span></div>' : '') +
+      t.righeIva.map(function (r) {
+        if (r.aliquota == null) return piu ? '<div class="iva-riga"><span>Senza IVA su ' + EUR.format(r.imponibile) + '</span><span>—</span></div>' : '';
+        return '<div class="iva-riga"><span>IVA ' + fmtNum(r.aliquota) + '%' + (piu ? ' su ' + EUR.format(r.imponibile) : '') + '</span><span>' + EUR.format(r.iva) + '</span></div>';
+      }).join('') +
+      '<div class="big"><span>Totale ' + (t.conIva ? 'IVA inclusa' : 'IVA esclusa') + '</span><b>' + EUR.format(tot) + '</b></div>';
     var acc = getAcconti();
     if (acc.length) {
       var versato = r2(acc.reduce(function (s2, a) { return s2 + a.importo; }, 0));
@@ -352,6 +355,11 @@
         '<div><span>Acconti versati</span><span>− ' + EUR.format(versato) + '</span></div>' +
         '<div class="big"><span>Da saldare</span><b>' + EUR.format(r2(tot - versato)) + '</b></div>';
     }
+    /* "B.S." ha senso solo per le voci al 10% */
+    Array.prototype.forEach.call(righe.children, function (tr) {
+      var f = campi(tr), al = f.iva.value === '' ? parseNum(form.elements.iva_percentuale.value) : Number(f.iva.value);
+      f.bs.parentNode.hidden = al !== 10; if (al !== 10) f.bs.checked = false;
+    });
     $('#campo-validita').hidden = leggiForm().tipo === 'conto';
 
     /* confronto con il totale scritto a penna: se non torna, va guardato */

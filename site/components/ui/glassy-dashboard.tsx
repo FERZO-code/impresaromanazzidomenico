@@ -24,6 +24,7 @@ export type DatiDashboard = {
     daFatturare: { valore: number; giornate: number; senzaPrezzo: number; eta: number | null };
   };
   bilancio: DatiBilancio;
+  iva: { debitoConti: number; debitoAcconti: number; debito: number; creditoCosti: number; creditoSpese: number; credito: number; saldo: number; senzaAliquota: number };
   soldi: { incassato: number; nelConti: number; daInserire: number; nDaInserire: number; totConti: number; daIncassare: number; passati: number;
     ultimi: { id: string; cid: string; cantiere: string; data: string; importo: number; netto: number; iva: string; metodo: string; conto: string | null; doppio: boolean }[] };
   rendimento: { ora: Rend; prima: Rend | null; avanzamenti: { id: string; nome: string; contratto: number; valore: number; costo: number; avanz: number; costoSuContratto: number }[] };
@@ -302,6 +303,7 @@ function Panoramica({ d, vai, open, soldi }: { d: DatiDashboard; vai: (h: string
       </Panel>
     </div>
     <SezioneAcconti d={d} vai={vai} soldi={soldi} />
+    <SezioneIva d={d} vai={vai} />
     <UltimiRapportini d={d} vai={vai} />
   </div>;
 }
@@ -324,6 +326,21 @@ function SezioneAcconti({ d, vai, soldi }: { d: DatiDashboard; vai: (h: string) 
       <em data-stato="libero">da inserire in un consuntivo</em>
     </button></li>)}</ul>
       : <p className="gd-empty">{m.passati ? "Tutti gli acconti sono già passati nel consuntivato." : "Nessun acconto. Usa «+ Soldi» quando il cliente ti paga."}</p>}
+  </Panel>;
+}
+
+/* IVA del periodo: a debito sulle vendite, a credito sugli acquisti. Non entra nel margine (è dello Stato),
+   ma pesa sulla cassa: il saldo è quanto andrà versato (o recuperato) nella liquidazione. */
+function SezioneIva({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) {
+  const x = d.iva, versare = x.saldo >= 0;
+  return <Panel title="IVA del periodo" subtitle="Non è un costo né un guadagno: a debito sulle vendite, a credito sugli acquisti" className="gd-soldi-panel gd-iva-panel">
+    <div className="gd-soldi-nums">
+      <div className="is-deb"><span>IVA a debito · vendite</span><strong>{euroC(x.debito)}</strong><small>conti {euroC(x.debitoConti)}{x.debitoAcconti ? ` · acconti non consuntivati ${euroC(x.debitoAcconti)}` : ""}</small></div>
+      <div className="is-cred"><span>IVA a credito · acquisti</span><strong>{euroC(x.credito)}</strong><small>costi {euroC(x.creditoCosti)} · spese dei rapportini {euroC(x.creditoSpese)}</small></div>
+      <div data-warn={versare && x.saldo > 0}><span>{versare ? "Saldo da versare" : "Saldo a credito"}</span><strong>{euroC(Math.abs(x.saldo))}</strong><small>{versare ? "IVA a debito − IVA a credito" : "puoi compensarlo o chiederlo a rimborso"}</small></div>
+    </div>
+    {x.senzaAliquota > 0 && <p className="gd-eng-nota" role="button" tabIndex={0} onClick={() => vai("#costi")} style={{ cursor: "pointer" }}>
+      ⚠ {x.senzaAliquota} {x.senzaAliquota === 1 ? "costo o spesa del periodo è" : "costi o spese del periodo sono"} senza aliquota: la loro IVA a credito non è contata. Indicala nei Costi e nei rapportini.</p>}
   </Panel>;
 }
 

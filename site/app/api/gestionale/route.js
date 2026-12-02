@@ -64,6 +64,8 @@ const PULISCI = {
     } : null)),
     note: str(r.note, 3000),
     acconti: lista(r.acconti, 200, (x) => rif(x) || null), /* id degli acconti del cantiere inseriti in questo conto */
+    costi: lista(r.costi, 300, (x) => rif(x) || null), /* id dei costi del cantiere riaddebitati in questo conto */
+    ricarico: num(r.ricarico), /* % aggiunta ai costi riaddebitati */
   }),
   /* dati annuali del bilancio (riclassificato), per gli indici della dashboard */
   bilancio: (r) => {

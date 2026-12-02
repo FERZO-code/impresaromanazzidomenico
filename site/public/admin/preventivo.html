@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Barlow:wght@400;700&amp;display=swap">
-<link rel="stylesheet" href="/assets/css/admin.css?v=52">
+<link rel="stylesheet" href="/assets/css/admin.css?v=55">
 <link rel="stylesheet" href="/assets/app/shell.css?v=2">
 <link rel="manifest" href="/admin.webmanifest">
 </head>
@@ -107,12 +107,12 @@
         <div class="tile grid" style="gap:16px">
           <h2>Voci</h2>
           <table class="voci">
-            <colgroup><col><col class="c-um"><col class="c-q"><col class="c-p"><col class="c-imp"><col class="c-az"></colgroup>
-            <thead><tr><th>Descrizione</th><th>U.M.</th><th class="r">Q.tà</th><th class="r">Prezzo €</th><th class="r">Importo €</th><th><span class="visually-hidden">Sposta o rimuovi</span></th></tr></thead>
+            <colgroup><col><col class="c-um"><col class="c-q"><col class="c-p"><col class="c-imp"><col class="c-iva"><col class="c-az"></colgroup>
+            <thead><tr><th>Descrizione</th><th>U.M.</th><th class="r">Q.tà</th><th class="r">Prezzo €</th><th class="r">Importo €</th><th>IVA</th><th><span class="visually-hidden">Sposta o rimuovi</span></th></tr></thead>
             <tbody id="righe"></tbody>
           </table>
           <div class="actions"><button class="btn" type="button" id="aggiungi">+ Aggiungi voce</button></div>
-          <p class="muted" style="margin:0;font-size:.9rem">L'importo si calcola da quantità × prezzo. Per le voci "a corpo" lascia vuoti quantità e prezzo e scrivi solo l'importo. Il dettaglio, se c'è, va sotto la descrizione in grigio.</p>
+          <p class="muted" style="margin:0;font-size:.9rem">L'importo si calcola da quantità × prezzo. La colonna IVA vale per la singola voce ("Doc." = l'IVA del documento, scelta più sotto); "B.S." segna un bene significativo al 10%. Per le voci "a corpo" lascia vuoti quantità e prezzo e scrivi solo l'importo. Il dettaglio, se c'è, va sotto la descrizione in grigio.</p>
           <label class="check"><input type="checkbox" name="mostra_prezzi"> <span>Mostra prezzo e importo di ogni voce nel PDF</span></label>
           <div class="grid grid-2" style="align-items:end">
             <div class="grid" style="gap:16px">
@@ -201,8 +201,8 @@
   <iframe id="anteprima-frame" title="Anteprima del PDF"></iframe>
 </dialog>
 <script src="/admin/rubrica.js?v=18"></script>
-<script src="/admin/comune.js?v=1"></script>
-<script src="/admin/app.js?v=25"></script>
-<script type="module" src="/assets/app/shell.js?v=11"></script>
+<script src="/admin/comune.js?v=2"></script>
+<script src="/admin/app.js?v=26"></script>
+<script type="module" src="/assets/app/shell.js?v=12"></script>
 </body>
 </html>

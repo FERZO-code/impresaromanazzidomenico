@@ -33,6 +33,7 @@ export async function POST(request) {
   const t = totali(d);
   d._totale = t.totale;
   d._imponibile = t.imponibile; // il gestionale usa l'imponibile come "consuntivato"
+  d._iva = t.iva; // IVA a debito del documento (gestionale)
   return risposta(async () => {
     const documento = await salvaDocumento(d);
     if (d.consuntivo_id) await allineaOrigine(d);

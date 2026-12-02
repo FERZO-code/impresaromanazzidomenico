@@ -505,3 +505,7 @@
 .gd-soldi-list em[data-stato="doppio"] { background: #c4271b; color: #fff; }
 @media (max-width: 480px) { .gd-soldi-list button { grid-template-columns: auto minmax(0, 1fr); } .gd-soldi-list em { grid-column: 2; justify-self: start; } }
 .gd-streams .is-acc strong { color: var(--gd-soldi); }
+.gd-iva-panel .is-deb strong { color: #b23a1f; }
+.gd-iva-panel .is-cred strong { color: var(--gd-soldi); }
+.gd-app[data-theme="dark"] .gd-iva-panel .is-deb strong { color: #ff9a85; }
+.gd-iva-panel .gd-eng-nota { margin-top: 0; }

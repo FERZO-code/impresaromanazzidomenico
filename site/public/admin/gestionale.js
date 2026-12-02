@@ -349,6 +349,23 @@
           }),
         };
       })(),
+      /* IVA del periodo: a debito sulle vendite (conti dei consuntivi + acconti non ancora consuntivati),
+         a credito sugli acquisti (costi e spese con aliquota). Saldo positivo = da versare. */
+      iva: (function () {
+        var x = { debitoConti: 0, debitoAcconti: 0, creditoCosti: 0, creditoSpese: 0, senzaAliquota: 0 };
+        var ivaDi = function (o) { return o && o.iva ? o.importo - netto(o) : 0; };
+        G.consuntivi.forEach(function (k) {
+          if (!nelPeriodo(k.data, p) || !k.conto_id) return;
+          var d2 = byId(documenti, k.conto_id); if (!d2) return;
+          x.debitoConti += d2.iva != null ? d2.iva : (d2.totale != null && d2.imponibile != null ? d2.totale - d2.imponibile : 0);
+        });
+        G.cantieri.forEach(function (c) { (c.acconti || []).forEach(function (a) { if (nelPeriodo(a.data, p) && !consAcconto(a.id).length) x.debitoAcconti += ivaDi(a); }); });
+        G.costi.forEach(function (c) { if (!nelPeriodo(c.data, p)) return; x.creditoCosti += ivaDi(c); if (c.iva == null) x.senzaAliquota++; });
+        G.rapportini.forEach(function (r) { if (nelPeriodo(r.data, p)) r.spese.forEach(function (s2) { x.creditoSpese += ivaDi(s2); if (s2.iva == null) x.senzaAliquota++; }); });
+        Object.keys(x).forEach(function (k2) { if (k2 !== 'senzaAliquota') x[k2] = r2(x[k2]); });
+        x.debito = r2(x.debitoConti + x.debitoAcconti); x.credito = r2(x.creditoCosti + x.creditoSpese); x.saldo = r2(x.debito - x.credito);
+        return x;
+      })(),
       /* bilanci annuali inseriti a mano + una stima dell'anno in corso dal gestionale */
       bilancio: { anni: G.bilanci.slice().sort(function (a2, b2) { return b2.anno - a2.anno; }), stima: (function () {
         var y = intervallo('anno'), x = rendimento(y, prezzo);
@@ -883,6 +900,10 @@
       return salva([cc]);
     } : null);
   }
+  /* costi del cantiere riaddebitati al cliente nel conto (voce "a corpo" = imponibile + ricarico) */
+  var consCosto = function (id) { return G.consuntivi.filter(function (k) { return (k.costi || []).indexOf(id) > -1; }); };
+  var rifCosto = function (id) { return 'costo-' + id; };
+  var importoRiaddebito = function (c, ric) { return r2(netto(c) * (1 + (ric || 0) / 100)); };
   var lavoroDa = function (o) { var r = byId(G.rapportini, o.rapportino_id), l = r && r.lavori.filter(function (x) { return x.id === o.lavoro_id; })[0]; return l ? { r: r, l: l } : null; };
 
   /* lavori scritti in modo un po' diverso ("posa pavimento gres" / "posa pavimenti gres"):
@@ -1094,6 +1115,16 @@
         if (v) { v.quantita = g.quantita; v.rif = g.id; }
         else d.voci.push({ descrizione: g.descrizione, dettaglio: '', unita: g.unita, quantita: g.quantita, prezzo_unitario: g.prezzo_unitario, importo: null, rif: g.id });
       });
+      /* costi del cantiere riaddebitati: una voce "a corpo" per costo, collegata con rif = costo-ID.
+         Si tolgono quelli non più scelti; per quelli già presenti si aggiorna solo l'importo (descrizione modificabile nell'editor). */
+      var costiScelti = (k.costi || []).map(function (id) { return byId(G.costi, id); }).filter(Boolean);
+      var rifScelti = costiScelti.map(function (x) { return rifCosto(x.id); });
+      d.voci = d.voci.filter(function (v) { return !(v.rif && v.rif.indexOf('costo-') === 0) || rifScelti.indexOf(v.rif) > -1; });
+      costiScelti.forEach(function (x) {
+        var imp = importoRiaddebito(x, k.ricarico), v = d.voci.filter(function (y) { return y.rif === rifCosto(x.id); })[0];
+        if (v) { v.importo = imp; v.quantita = null; v.prezzo_unitario = null; }
+        else d.voci.push({ descrizione: x.descrizione + (x.fornitore ? ' (' + x.fornitore + ')' : ''), dettaglio: '', unita: 'a corpo', quantita: null, prezzo_unitario: null, importo: imp, rif: rifCosto(x.id) });
+      });
       /* acconti: quelli del cantiere scelti nel consuntivo (collegati con rif), più quelli scritti a mano nell'editor */
       var scelti = (k.acconti || []).map(function (aid) { return ((c.acconti || []).filter(function (a) { return a.id === aid; }))[0]; }).filter(Boolean);
       d.acconti = (d.acconti || []).filter(function (a) { return !a.rif; })
@@ -1134,6 +1165,21 @@
         '<strong>' + esc(qty(g.quantita) + ' ' + umLabel(g.unita)) + '</strong><button type="button" class="del" data-del-g="' + i + '" aria-label="Togli la voce: i lavori tornano da consuntivare">×</button></li>';
     }).join('') + '</ul>' : '<p class="muted">Nessun lavoro dai rapportini. Aggiungili dalla pagina <a href="#lavori/' + esc(k.cantiere_id) + '">Lavori</a>, oppure scrivi le righe direttamente nell\'editor.</p>';
     h += '</section>';
+    var costiC = G.costi.filter(function (x) { return x.cantiere_id === k.cantiere_id; }).sort(function (a, b) { return a.data.localeCompare(b.data); }), sceltiC = k.costi || [];
+    h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Costi da riaddebitare</h2><a class="g-link" href="#costi">Costi</a></div>';
+    if (costiC.length) {
+      var totCo = costiC.filter(function (x) { return sceltiC.indexOf(x.id) > -1; }).reduce(function (n, x) { return n + importoRiaddebito(x, k.ricarico); }, 0);
+      h += '<p class="muted" style="margin:0 0 8px">Spunta i costi del cantiere da far pagare al cliente (materiali, noli…): entrano nel conto come voci "a corpo", all\'imponibile più l\'eventuale ricarico.</p>' +
+        '<label class="field g-ricarico"><span>Ricarico sui costi %</span><input name="ricarico" inputmode="decimal" value="' + esc(k.ricarico ? decimale(k.ricarico) : '') + '" placeholder="0"></label>' +
+        '<ul class="g-days g-acc">' + costiC.map(function (x) {
+          var altri = consCosto(x.id).filter(function (y) { return y.id !== k.id; }), dentro = sceltiC.indexOf(x.id) > -1;
+          return '<li class="' + (altri.length ? 'is-done' : '') + (altri.length && dentro ? ' is-doppio' : '') + '"><label class="check"><input type="checkbox" name="costo" value="' + esc(x.id) + '" data-gia="' + altri.length + '"' + (dentro ? ' checked' : '') + '>' +
+            '<span>' + esc(x.descrizione + (x.fornitore ? ' · ' + x.fornitore : '')) + '<small class="muted" style="display:block">' + esc(gg(x.data) + ' · ' + speseLabel(x.categoria) + (x.iva ? ' · ' + ivaLabel(x) + ', imponibile ' + eur2(netto(x)) : '')) + '</small></span></label>' +
+            '<b>' + esc(eur2(importoRiaddebito(x, k.ricarico))) + '</b>' +
+            (altri.length ? '<span class="g-gia">' + (dentro ? '⚠ Riaddebitato due volte: è anche in ' : 'Già riaddebitato in ') + esc(altri.map(function (y) { return '«' + (y.titolo || 'Consuntivo') + '»'; }).join(', ')) + '</span>' : '') + '</li>';
+        }).join('') + '</ul>' + (totCo ? '<p class="g-acc-tot">Costi nel conto: <b>' + esc(eur2(totCo)) + '</b> (imponibile' + (k.ricarico ? ' + ' + decimale(k.ricarico) + '% di ricarico' : '') + ', IVA del conto a parte)</p>' : '');
+    } else h += '<p class="muted" style="margin:0">Nessun costo registrato su questo cantiere. <a href="#costi/nuovo?c=' + esc(k.cantiere_id) + '">Registra un costo →</a></p>';
+    h += '</section>';
     var accC = accontiDi(k.cantiere_id), sceltiA = k.acconti || [];
     h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Acconti da scalare</h2><a class="g-link" href="#cantiere/' + esc(k.cantiere_id) + '/acconti">Gestisci</a></div>';
     if (accC.length) {
@@ -1154,6 +1200,8 @@
     var f = $('#cons'); if (!f) return;
     consBozza.titolo = f.elements.titolo.value.trim(); consBozza.stato = f.elements.definitivo.checked ? 'definitivo' : 'bozza';
     consBozza.acconti = $$('input[name=acc]:checked', f).map(function (i) { return i.value; });
+    consBozza.costi = $$('input[name=costo]:checked', f).map(function (i) { return i.value; });
+    if (f.elements.ricarico) consBozza.ricarico = parseNum(f.elements.ricarico.value) || 0;
   }
   /* rapportini da aggiornare quando cambiano le origini del consuntivo */
   function liberaOrigini(origini, kid) {
@@ -1209,6 +1257,7 @@
       '<span class="g-item-s">' + esc(gg(c.data) + ' · ' + speseLabel(c.categoria) + (c.fornitore ? ' · ' + c.fornitore : '') + (c.iva ? ' · ' + ivaLabel(c) + ', imponibile ' + eur(netto(c)) : c.iva === 0 ? ' · senza IVA' : '')) + '</span>' +
       '<span class="g-costo-m"><em class="g-st ' + (c.cantiere_id ? '' : 'g-st--chiuso') + '">' + esc(c.cantiere_id ? nomeCantiere(c.cantiere_id) : 'Costo generale') + '</em>' +
       (c.pagato ? '' : '<em class="g-st g-st--sospeso">Da pagare</em>') +
+      (consCosto(c.id).length ? '<em class="g-st' + (consCosto(c.id).length > 1 ? ' g-st--doppio' : '') + '">' + (consCosto(c.id).length > 1 ? '⚠ In ' + consCosto(c.id).length + ' conti' : 'Nel conto «' + esc(consCosto(c.id)[0].titolo || 'Consuntivo') + '»') + '</em>' : '') +
       (c.allegati.length ? '<em class="g-doc">📎 ' + c.allegati.length + (c.allegati.length === 1 ? ' documento' : ' documenti') + '</em>' : '<em class="g-doc g-doc--no">Nessun documento</em>') + '</span></button></li>';
   }
   /* foto grandi: ridotte nel browser prima di caricarle */
@@ -1266,6 +1315,7 @@
         .then(function () { return salva([rec]); })
         .then(function () { toast('Costo salvato ✓'); });
     }, id ? function () {
+      if (consCosto(c.id).length) { alert('Questo costo è nel conto «' + (consCosto(c.id)[0].titolo || 'Consuntivo') + '». Toglilo prima dal consuntivo, poi potrai eliminarlo.'); return false; }
       if (!confirm('Eliminare il costo "' + c.descrizione + '"' + (c.allegati.length ? ' e i suoi documenti' : '') + '?')) return false;
       return salva([], [id]).then(function () { toast('Costo eliminato'); });
     } : null);
@@ -1565,6 +1615,11 @@
     if (t.id === 'costi-cant') { cantiereCosti = t.value; vistaCosti(); return; }
     if (t.id === 'costi-mese') { meseCosti = t.value; vistaCosti(); return; }
     /* consuntivo: acconto già scalato in un altro conto → conferma esplicita, poi resta segnato in rosso */
+    if ((t.name === 'costo' || t.name === 'ricarico') && t.closest('#cons')) {
+      if (t.name === 'costo' && t.checked && +t.dataset.gia > 0 && !confirm("ATTENZIONE: questo costo è già riaddebitato in un altro conto.\n\nSe lo inserisci anche qui il cliente lo paga due volte. Inserirlo comunque?")) { t.checked = false; return; }
+      leggiConsuntivo(); var y4 = window.scrollY; disegnaConsuntivo(); window.scrollTo(0, y4);
+      toast('Salva per aggiornare il conto'); return;
+    }
     if (t.name === 'acc' && t.closest('#cons')) {
       if (t.checked && +t.dataset.gia > 0 && !confirm("ATTENZIONE: questo acconto è già scalato in un altro conto.\n\nSe lo inserisci anche qui viene scalato due volte e il cliente risulterà aver pagato di più. Inserirlo comunque?")) { t.checked = false; return; }
       leggiConsuntivo(); var y3 = window.scrollY; disegnaConsuntivo(); window.scrollTo(0, y3);
@@ -1584,7 +1639,7 @@
     else if (e.target.id === 'cons') {
       leggiConsuntivo();
       var kk = consBozza;
-      p = (kk.conto_id || kk.righe.length || (kk.acconti || []).length ? syncConto(kk, tolteChiavi) : Promise.resolve())
+      p = (kk.conto_id || kk.righe.length || (kk.acconti || []).length || (kk.costi || []).length ? syncConto(kk, tolteChiavi) : Promise.resolve())
         .then(function () { return salva([kk].concat(liberaOrigini(rimossiOrigini, kk.id))); })
         .then(function () { rimossiOrigini = []; tolteChiavi = []; toast('Consuntivo salvato ✓'); vistaConsuntivo(kk.id); });
     }

@@ -74,13 +74,13 @@ export async function eliminaCliente(id) {
 
 /* ---------- documenti ---------- */
 const riassunto = (d) => ({ id: d.id, tipo: d.tipo, data: d.data, cliente_id: d.cliente_id || "", cliente_nome: (d.cliente && d.cliente.nome) || "",
-  oggetto: d.oggetto || "", consuntivo_id: d.consuntivo_id || "", totale: d._totale ?? null, imponibile: d._imponibile ?? null, foto: (d.foto || []).length, aggiornato: d.aggiornato });
+  oggetto: d.oggetto || "", consuntivo_id: d.consuntivo_id || "", totale: d._totale ?? null, imponibile: d._imponibile ?? null, iva: d._iva ?? null, foto: (d.foto || []).length, aggiornato: d.aggiornato });
 
 export async function listaDocumenti() {
   if (mem()) return [...MEM.documenti.values()].map(riassunto).sort((a, b) => (b.aggiornato || "").localeCompare(a.aggiornato || ""));
   const s = await db();
   const rows = await s`SELECT id, tipo, data, cliente_id, cliente_nome, oggetto, totale::float AS totale,
-                              coalesce(jsonb_array_length(dati->'foto'), 0) AS foto, coalesce(dati->>'consuntivo_id', '') AS consuntivo_id, (dati->>'_imponibile')::float AS imponibile, aggiornato
+                              coalesce(jsonb_array_length(dati->'foto'), 0) AS foto, coalesce(dati->>'consuntivo_id', '') AS consuntivo_id, (dati->>'_imponibile')::float AS imponibile, (dati->>'_iva')::float AS iva, aggiornato
                        FROM documenti ORDER BY aggiornato DESC LIMIT 500`;
   return rows;
 }
