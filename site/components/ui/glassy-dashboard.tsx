@@ -25,7 +25,7 @@ export type DatiDashboard = {
   };
   bilancio: DatiBilancio;
   soldi: { incassato: number; nelConti: number; daInserire: number; nDaInserire: number; totConti: number; daIncassare: number; passati: number;
-    ultimi: { id: string; cid: string; cantiere: string; data: string; importo: number; metodo: string; conto: string | null; doppio: boolean }[] };
+    ultimi: { id: string; cid: string; cantiere: string; data: string; importo: number; netto: number; iva: string; metodo: string; conto: string | null; doppio: boolean }[] };
   rendimento: { ora: Rend; prima: Rend | null; avanzamenti: { id: string; nome: string; contratto: number; valore: number; costo: number; avanz: number; costoSuContratto: number }[] };
   serie: { labels: string[]; manodopera: number[]; spese: number[]; consuntivato: number[]; acconti: number[] };
   perCategoria: Voce[];
@@ -314,13 +314,13 @@ function SezioneAcconti({ d, vai, soldi }: { d: DatiDashboard; vai: (h: string) 
   return <Panel title="Acconti" subtitle="Incassati e non ancora in un consuntivo: entrano nel margine. Inseriti in un consuntivo passano nel consuntivato." className="gd-soldi-panel"
     action={soldi && <button type="button" className="gd-primary gd-soldi" onClick={soldi}><Plus aria-hidden="true" />Soldi</button>}>
     <div className="gd-soldi-nums">
-      <div className="is-in"><span>Acconti</span><strong>+{euroC(k.acconti)}</strong><small>{k.accontiN ? `${k.accontiN} ${k.accontiN === 1 ? "acconto" : "acconti"} da inserire in un consuntivo` : "nessun acconto in sospeso"}</small></div>
+      <div className="is-in"><span>Acconti · imponibile</span><strong>+{euroC(k.acconti)}</strong><small>{k.accontiN ? `${k.accontiN} ${k.accontiN === 1 ? "acconto" : "acconti"} da inserire in un consuntivo · nel margine senza IVA` : "nessun acconto in sospeso"}</small></div>
       <div><span>Incassato nel periodo</span><strong>{euroC(m.incassato)}</strong><small>{m.passati ? `di cui ${euroC(m.nelConti)} già passati nel consuntivato` : "tutto ancora negli acconti"}</small></div>
       <div><span>Da incassare sui conti</span><strong>{euroC(m.daIncassare)}</strong><small>{m.totConti ? `su ${euroC(m.totConti)} di conti (IVA compresa)` : "nessun conto nel periodo"}</small></div>
     </div>
     {m.ultimi.length ? <ul className="gd-soldi-list">{m.ultimi.map(a => <li key={a.id}><button type="button" onClick={() => vai(`#cantiere/${a.cid}/acconti`)}>
       <b className="gd-piu">+{euroC(a.importo)}</b>
-      <span><strong>{a.cantiere}</strong><small>{dataBreve(a.data)}{a.metodo ? ` · ${a.metodo}` : ""}</small></span>
+      <span><strong>{a.cantiere}</strong><small>{dataBreve(a.data)}{a.metodo ? ` · ${a.metodo}` : ""}{a.iva ? ` · ${a.iva}` : ""}{a.netto !== a.importo ? ` · imponibile ${euroC(a.netto)}` : ""}</small></span>
       <em data-stato="libero">da inserire in un consuntivo</em>
     </button></li>)}</ul>
       : <p className="gd-empty">{m.passati ? "Tutti gli acconti sono già passati nel consuntivato." : "Nessun acconto. Usa «+ Soldi» quando il cliente ti paga."}</p>}

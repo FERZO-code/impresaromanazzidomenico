@@ -22,6 +22,13 @@
     else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
     var n = parseFloat(t); return isFinite(n) ? n : null;
   };
+  /* IVA: gli importi di acconti, spese e costi si scrivono IVA inclusa (come su fattura o pagamento);
+     nei conti del gestionale (margine, costi) conta l'imponibile. */
+  var ALIQUOTE = [['', 'IVA non indicata'], ['0', 'Senza IVA'], ['4', 'IVA 4%'], ['10', 'IVA 10%'], ['22', 'IVA 22%']];
+  var netto = function (x) { return x && x.iva ? Math.round(x.importo / (1 + x.iva / 100) * 100) / 100 : (x ? x.importo || 0 : 0); };
+  var ivaLabel = function (x) { return x && x.iva != null ? (x.iva ? 'IVA ' + x.iva + '%' : 'senza IVA') : ''; };
+  var ivaVal = function (v) { return v === '' || v == null ? null : +v; };
+  var selIva = function (name, val, extra) { return '<select name="' + name + '"' + (extra || '') + '>' + opzioni(ALIQUOTE, val == null ? '' : String(val)) + '</select>'; };
   var eur2 = function (n) { return n == null || !isFinite(n) ? '—' : n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }); };
   var oggi = function () { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
   var gg = function (iso, lungo) { if (!iso) return ''; var d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('it-IT', lungo ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: '2-digit', month: 'short', year: '2-digit' }); };
@@ -90,7 +97,7 @@
         if (c == null) R.oreSenzaCosto += o.ore; else R.manodopera += c;
         R.perOperaio[o.operaio_id] = (R.perOperaio[o.operaio_id] || 0) + o.ore;
       });
-      r.spese.forEach(function (s) { R.spese += s.importo; R.perCat[s.categoria] = (R.perCat[s.categoria] || 0) + s.importo; });
+      r.spese.forEach(function (s) { var n = netto(s); R.spese += n; R.perCat[s.categoria] = (R.perCat[s.categoria] || 0) + n; });
       r.lavori.forEach(function (l) { var n = consDi(l).length; if (n) R.consuntivati++; else R.daConsuntivare++; if (n > 1) R.doppi++; });
     });
     G.consuntivi.forEach(function (c) { if (filtro(c)) R.consuntivato += totConsuntivo(c); });
@@ -99,15 +106,16 @@
     R.acconti = 0; R.accontiN = 0;
     G.cantieri.forEach(function (c) { (c.acconti || []).forEach(function (a) {
       if (consAcconto(a.id).length || !filtro({ data: a.data, cantiere_id: c.id })) return;
-      R.acconti += a.importo; R.accontiN++;
+      R.acconti += netto(a); R.accontiN++;
     }); });
     R.entrate = R.consuntivato + R.acconti;
     /* costi registrati nella sezione Costi: con cantiere entrano nel cantiere, senza sono costi generali */
     R.generali = 0;
     G.costi.forEach(function (c) {
       if (!filtro(c)) return;
-      R.spese += c.importo; R.perCat[c.categoria] = (R.perCat[c.categoria] || 0) + c.importo;
-      if (!c.cantiere_id) R.generali += c.importo;
+      var n = netto(c);
+      R.spese += n; R.perCat[c.categoria] = (R.perCat[c.categoria] || 0) + n;
+      if (!c.cantiere_id) R.generali += n;
     });
     R.costo = R.manodopera + R.spese;
     return R;
@@ -171,7 +179,7 @@
       if (!nelPeriodo(r.data, p)) return;
       var k = perMese ? r.data.slice(0, 7) : r.data, x = b[k] || (b[k] = { m: 0, s: 0 });
       r.ore.forEach(function (o) { var c = costoOre(o); if (c != null) x.m += c; });
-      r.spese.forEach(function (s) { x.s += s.importo; });
+      r.spese.forEach(function (s) { x.s += netto(s); });
     });
     var keys = Object.keys(b).sort().slice(-31);
     if (!keys.length) return '<p class="muted g-nodata">Nessun rapportino nel periodo.</p>';
@@ -242,7 +250,7 @@
       if (!nelPeriodo(r.data, p)) return;
       var pc = perCant[r.cantiere_id] || (perCant[r.cantiere_id] = { valore: 0, manodopera: 0, spese: 0, ore: 0 });
       r.ore.forEach(function (o) { pc.ore += o.ore; var c = costoOre(o); if (c != null) pc.manodopera += c; });
-      r.spese.forEach(function (s) { pc.spese += s.importo; });
+      r.spese.forEach(function (s) { pc.spese += netto(s); });
       r.lavori.forEach(function (l) {
         if (!l.quantita) return;
         x.lavori++; if (l.unita === 'mq') x.mq += l.quantita;
@@ -250,7 +258,7 @@
         x.prezzati++; x.valore += pr * l.quantita; pc.valore += pr * l.quantita;
       });
     });
-    G.costi.forEach(function (c) { if (c.cantiere_id && nelPeriodo(c.data, p)) (perCant[c.cantiere_id] || (perCant[c.cantiere_id] = { valore: 0, manodopera: 0, spese: 0, ore: 0 })).spese += c.importo; });
+    G.costi.forEach(function (c) { if (c.cantiere_id && nelPeriodo(c.data, p)) (perCant[c.cantiere_id] || (perCant[c.cantiere_id] = { valore: 0, manodopera: 0, spese: 0, ore: 0 })).spese += netto(c); });
     var diretti = R.costo - R.generali, oreCosto = R.ore - R.oreSenzaCosto;
     var primo = G.rapportini.reduce(function (m, r) { return !m || r.data < m ? r.data : m; }, '');
     var da = p.da || primo, a = p.a || oggi();
@@ -296,11 +304,11 @@
       if (!nelPeriodo(r.data, p)) return;
       var x = bucket(r.data);
       r.ore.forEach(function (o) { var c = costoOre(o); if (c != null) x.m += c; });
-      r.spese.forEach(function (s2) { x.s += s2.importo; });
+      r.spese.forEach(function (s2) { x.s += netto(s2); });
     });
     G.consuntivi.forEach(function (c) { if (nelPeriodo(c.data, p)) bucket(c.data).c += totConsuntivo(c); });
-    G.costi.forEach(function (c) { if (nelPeriodo(c.data, p)) bucket(c.data).s += c.importo; });
-    G.cantieri.forEach(function (c) { (c.acconti || []).forEach(function (a) { if (nelPeriodo(a.data, p) && !consAcconto(a.id).length) bucket(a.data).a += a.importo; }); });
+    G.costi.forEach(function (c) { if (nelPeriodo(c.data, p)) bucket(c.data).s += netto(c); });
+    G.cantieri.forEach(function (c) { (c.acconti || []).forEach(function (a) { if (nelPeriodo(a.data, p) && !consAcconto(a.id).length) bucket(a.data).a += netto(a); }); });
     var keys = Object.keys(b).sort();
     var lab = function (key) { return perMese ? new Date(key + '-15').toLocaleDateString('it-IT', { month: 'short', year: '2-digit' }) : new Date(key + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
     var chiusi = G.cantieri.filter(function (c) { return c.stato === 'chiuso'; });
@@ -337,7 +345,7 @@
           passati: nel.filter(function (x) { return x.ks.length; }).length,
           /* nella sezione Acconti restano solo quelli non ancora in un consuntivo */
           ultimi: tutti.filter(function (x) { return !x.ks.length; }).sort(function (x, y) { return y.a.data.localeCompare(x.a.data); }).slice(0, 8).map(function (x) {
-            return { id: x.a.id, cid: x.c.id, cantiere: x.c.nome, data: x.a.data, importo: x.a.importo, metodo: metodoLabel(x.a.metodo), conto: x.ks.length ? (x.ks[0].titolo || 'Consuntivo') : null, doppio: x.ks.length > 1 };
+            return { id: x.a.id, cid: x.c.id, cantiere: x.c.nome, data: x.a.data, importo: x.a.importo, netto: netto(x.a), iva: ivaLabel(x.a), metodo: metodoLabel(x.a.metodo), conto: x.ks.length ? (x.ks[0].titolo || 'Consuntivo') : null, doppio: x.ks.length > 1 };
           }),
         };
       })(),
@@ -580,7 +588,7 @@
         var ks = consAcconto(a.id);
         return '<li><button type="button" class="g-item" data-act="modifica-acconto" data-id="' + esc(id) + '" data-a="' + esc(a.id) + '"><span class="g-item-h"><b>' + esc(eur2(a.importo)) + '</b>' +
           (ks.length ? '<em class="g-st g-st--chiuso">Nel conto</em>' : '<em class="g-st g-st--sospeso">Da inserire</em>') + '</span>' +
-          '<span class="g-item-s">' + esc([gg(a.data), metodoLabel(a.metodo), a.descrizione].filter(Boolean).join(' · ')) + '</span>' +
+          '<span class="g-item-s">' + esc([gg(a.data), metodoLabel(a.metodo), a.iva ? ivaLabel(a) + ' · imponibile ' + eur2(netto(a)) : ivaLabel(a), a.descrizione].filter(Boolean).join(' · ')) + '</span>' +
           (ks.length ? '<span class="g-gia' + (ks.length > 1 ? ' is-doppio' : '') + '">' + (ks.length > 1 ? '⚠ In ' + ks.length + ' conti: ' : '✓ In ') + esc(ks.map(function (k) { return '«' + (k.titolo || 'Consuntivo') + '»'; }).join(', ')) + '</span>' : '') +
           '</button></li>'; }).join('') + '</ul>'
         : vuoto('Nessun acconto', 'Registra qui i pagamenti ricevuti dal cliente: poi nel consuntivo scegli quali scalare dal conto.', '<button class="btn btn--flare" type="button" data-act="nuovo-acconto" data-id="' + esc(id) + '">+ Acconto</button>');
@@ -627,7 +635,7 @@
       campo('Preventivo collegato', '<select name="preventivo_id">' + opzioni(prev, c.preventivo_id || '', '— Nessuno —') + '</select>') +
       '<div class="grid grid-2">' + campo('Importo del contratto €', inp('importo_contratto', decimale(c.importo_contratto), 'inputmode="decimal" placeholder="Dal preventivo, se c\'è"')) +
       campo('Inizio lavori', inp('data_inizio', c.data_inizio, 'type="date"')) + '</div>' +
-      campo('Fine lavori', inp('data_fine', c.data_fine, 'type="date"')) +
+      '<div class="grid grid-2">' + campo('Fine lavori', inp('data_fine', c.data_fine, 'type="date"')) + campo('IVA degli acconti', selIva('iva', c.iva)) + '</div>' +
       campo('Note', '<textarea name="note">' + esc(c.note || '') + '</textarea>');
     dialogo(id ? 'Modifica cantiere' : 'Nuovo cantiere', corpo, function (f) {
       var v = function (k) { return f.elements[k].value.trim(); };
@@ -637,7 +645,7 @@
       var importo = parseNum(v('importo_contratto'));
       if (importo == null && p && p.totale != null) importo = p.totale;
       var rec = Object.assign({}, c, { tipo: 'cantiere', nome: v('nome'), codice: v('codice'), stato: v('stato'), cliente_nome: v('cliente_nome') || (p ? p.cliente_nome : ''),
-        cliente_id: cl ? cl.id : (p ? p.cliente_id : ''), indirizzo: v('indirizzo'), preventivo_id: v('preventivo_id'), importo_contratto: importo,
+        cliente_id: cl ? cl.id : (p ? p.cliente_id : ''), indirizzo: v('indirizzo'), preventivo_id: v('preventivo_id'), importo_contratto: importo, iva: ivaVal(f.elements.iva.value),
         data_inizio: v('data_inizio'), data_fine: v('data_fine') || (v('stato') === 'chiuso' && !c.data_fine ? oggi() : ''), note: v('note') });
       return salva([rec]).then(function (j) { toast('Cantiere salvato'); if (!id) location.hash = '#cantiere/' + j.salvati[0].id; });
     }, id ? function () {
@@ -743,7 +751,8 @@
       h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Spese</h2><b class="g-tot">' + eur(totS) + '</b></div><ul class="g-righe" data-spese="' + bi + '">' +
         b.spese.map(function (s, i) {
           return '<li data-i="' + i + '"><span class="g-qu"><select data-s="categoria" aria-label="Categoria">' + opzioni(SPESE, s.categoria) + '</select>' +
-            '<input inputmode="decimal" data-s="importo" value="' + esc(s.importo == null ? '' : decimale(s.importo)) + '" placeholder="€" aria-label="Importo €">' +
+            '<input inputmode="decimal" data-s="importo" value="' + esc(s.importo == null ? '' : decimale(s.importo)) + '" placeholder="€" aria-label="Importo € IVA inclusa">' +
+            '<select data-s="iva" class="g-iva" aria-label="IVA">' + opzioni([['', 'IVA ?'], ['0', 'no IVA'], ['4', '4%'], ['10', '10%'], ['22', '22%']], s.iva == null ? '' : String(s.iva)) + '</select>' +
             '<button type="button" class="del" data-del-s="' + i + '"' + pre + ' aria-label="Rimuovi spesa">×</button></span>' +
             '<input class="g-desc" data-s="descrizione" value="' + esc(s.descrizione) + '" placeholder="Descrizione (es. 20 sacchi colla, fornitore)" aria-label="Descrizione spesa"></li>';
         }).join('') + '</ul><div class="g-quick">' + SPESE.slice(0, 4).map(function (s) { return '<button type="button" class="btn g-add" data-add-spesa="' + s[0] + '"' + pre + '>+ ' + esc(s[1].split(' ')[0]) + '</button>'; }).join('') + '<button type="button" class="btn g-add" data-add-spesa="altro"' + pre + '>+ Altro</button></div></section>';
@@ -769,7 +778,7 @@
       });
       $$('[data-spese] li', el).forEach(function (li) {
         var s = b.spese[+li.dataset.i]; if (!s) return;
-        s.categoria = $('[data-s=categoria]', li).value; s.importo = parseNum($('[data-s=importo]', li).value); s.descrizione = $('[data-s=descrizione]', li).value;
+        s.categoria = $('[data-s=categoria]', li).value; s.importo = parseNum($('[data-s=importo]', li).value); s.descrizione = $('[data-s=descrizione]', li).value; s.iva = ivaVal($('[data-s=iva]', li).value);
       });
       $$('[data-ore-in]', el).forEach(function (i) { var o = b.ore.filter(function (x) { return x.operaio_id === i.dataset.oreIn; })[0]; var n = parseNum(i.value); if (o && n != null) o.ore = Math.max(0, Math.min(24, n)); });
     });
@@ -836,15 +845,18 @@
       var corpo0 = '<p class="muted" style="margin:0">Registra un pagamento ricevuto dal cliente. Poi, nel consuntivo del cantiere, potrai scalarlo dal conto.</p>' +
         campo('Cantiere *', '<select name="cid" required>' + opzCantieri(cantiere(ultimo) ? ultimo : (attivi0.length === 1 ? attivi0[0].id : ''), true) + '</select>') +
         '<div class="grid grid-2">' + campo('Data', '<input type="date" name="data" value="' + esc(oggi()) + '">') + campo('Importo € *', inp('importo', '', 'inputmode="decimal" required')) + '</div>' +
-        campo('Pagato con', '<select name="metodo">' + opzioni(METODI, 'bonifico') + '</select>') +
+        '<div class="grid grid-2">' + campo('Pagato con', '<select name="metodo">' + opzioni(METODI, 'bonifico') + '</select>') + campo('IVA (importo IVA inclusa)', selIva('iva', '')) + '</div>' +
         campo('Descrizione nel conto (facoltativa)', inp('descrizione', '', 'placeholder="es. Acconto inizio lavori"'));
       dialogo('+ Soldi incassati', corpo0, function (f) {
         var cc0 = cantiere(f.elements.cid.value); if (!cc0) throw new Error('Scegli il cantiere.');
         var imp0 = parseNum(f.elements.importo.value); if (!imp0 || imp0 <= 0) throw new Error("Scrivi l'importo, per esempio 2.500 o 2500,00.");
         var cc = JSON.parse(JSON.stringify(cc0)); cc.acconti = cc.acconti || [];
-        cc.acconti.push({ id: uid(), data: f.elements.data.value || oggi(), importo: imp0, metodo: f.elements.metodo.value, descrizione: f.elements.descrizione.value.trim(), note: '' });
+        cc.acconti.push({ id: uid(), data: f.elements.data.value || oggi(), importo: imp0, iva: ivaVal(f.elements.iva.value), metodo: f.elements.metodo.value, descrizione: f.elements.descrizione.value.trim(), note: '' });
         return salva([cc]).then(function () { toast('+ ' + eur2(imp0) + ' registrati su ' + cc.nome + ' ✓'); });
       });
+      /* l'IVA proposta è quella del cantiere scelto */
+      var fs = $('#g-dlg-f'), ivaDi = function () { var x = cantiere(fs.elements.cid.value); fs.elements.iva.value = x && x.iva != null ? String(x.iva) : ''; };
+      fs.elements.cid.addEventListener('change', ivaDi); ivaDi();
       return;
     }
     var c = cantiere(cid); if (!c) return;
@@ -853,14 +865,15 @@
     var corpo = (dentro.length ? '<p class="alert">È nel conto ' + dentro.map(function (k) { return '«' + esc(k.titolo || 'Consuntivo') + '»'; }).join(', ') + ': se cambi importo o data, salva il consuntivo per aggiornare anche il conto.</p>' : '') +
       '<div class="grid grid-2">' + campo('Data', '<input type="date" name="data" value="' + esc((a && a.data) || oggi()) + '">') +
       campo('Importo € *', inp('importo', a ? decimale(a.importo) : '', 'inputmode="decimal" required')) + '</div>' +
-      campo('Pagato con', '<select name="metodo">' + opzioni(METODI, (a && a.metodo) || 'bonifico') + '</select>') +
+      '<div class="grid grid-2">' + campo('Pagato con', '<select name="metodo">' + opzioni(METODI, (a && a.metodo) || 'bonifico') + '</select>') +
+      campo('IVA (importo IVA inclusa)', selIva('iva', a ? a.iva : c.iva)) + '</div>' +
       campo('Descrizione nel conto (facoltativa)', inp('descrizione', a ? a.descrizione : '', 'placeholder="es. Acconto inizio lavori"')) +
       campo('Note (solo per te)', '<textarea name="note">' + esc(a ? a.note : '') + '</textarea>');
     dialogo(a ? 'Modifica acconto' : 'Nuovo acconto · ' + c.nome, corpo, function (f) {
       var imp = parseNum(f.elements.importo.value);
       if (!imp || imp <= 0) throw new Error("Scrivi l'importo dell'acconto, per esempio 2.500 o 2500,00.");
       var cc = JSON.parse(JSON.stringify(c)); cc.acconti = cc.acconti || [];
-      var nuovo = { id: a ? a.id : uid(), data: f.elements.data.value || oggi(), importo: imp, metodo: f.elements.metodo.value, descrizione: f.elements.descrizione.value.trim(), note: f.elements.note.value.trim() };
+      var nuovo = { id: a ? a.id : uid(), data: f.elements.data.value || oggi(), importo: imp, iva: ivaVal(f.elements.iva.value), metodo: f.elements.metodo.value, descrizione: f.elements.descrizione.value.trim(), note: f.elements.note.value.trim() };
       if (a) cc.acconti = cc.acconti.map(function (x) { return x.id === a.id ? nuovo : x; }); else cc.acconti.push(nuovo);
       return salva([cc]).then(function () { toast(a ? 'Acconto aggiornato ✓' : 'Acconto registrato ✓'); });
     }, a ? function () {
@@ -1193,7 +1206,7 @@
   function rigaCosto(c) {
     return '<li><button type="button" class="g-item" data-act="modifica-costo" data-id="' + esc(c.id) + '">' +
       '<span class="g-item-h"><b>' + esc(c.descrizione) + '</b><em class="g-imp-c">' + esc(eur(c.importo)) + '</em></span>' +
-      '<span class="g-item-s">' + esc(gg(c.data) + ' · ' + speseLabel(c.categoria) + (c.fornitore ? ' · ' + c.fornitore : '')) + '</span>' +
+      '<span class="g-item-s">' + esc(gg(c.data) + ' · ' + speseLabel(c.categoria) + (c.fornitore ? ' · ' + c.fornitore : '') + (c.iva ? ' · ' + ivaLabel(c) + ', imponibile ' + eur(netto(c)) : c.iva === 0 ? ' · senza IVA' : '')) + '</span>' +
       '<span class="g-costo-m"><em class="g-st ' + (c.cantiere_id ? '' : 'g-st--chiuso') + '">' + esc(c.cantiere_id ? nomeCantiere(c.cantiere_id) : 'Costo generale') + '</em>' +
       (c.pagato ? '' : '<em class="g-st g-st--sospeso">Da pagare</em>') +
       (c.allegati.length ? '<em class="g-doc">📎 ' + c.allegati.length + (c.allegati.length === 1 ? ' documento' : ' documenti') + '</em>' : '<em class="g-doc g-doc--no">Nessun documento</em>') + '</span></button></li>';
@@ -1219,12 +1232,16 @@
       r.readAsDataURL(f);
     });
   }
+  var fornitori = function () { var o = {}; G.costi.forEach(function (c) { if (c.fornitore) o[c.fornitore] = 1; }); return Object.keys(o).sort(); };
+  var ivaFornitore = function (nome) { var l = G.costi.filter(function (c) { return c.iva != null && norm(c.fornitore) === norm(nome); }).sort(function (a, b) { return b.data.localeCompare(a.data); }); return l.length ? l[0].iva : null; };
   function modificaCosto(id, cid) {
     var c = id ? JSON.parse(JSON.stringify(byId(G.costi, id))) : { data: oggi(), categoria: cid ? 'materiale' : 'cassa_edile', cantiere_id: cid || '', pagato: true, allegati: [] };
     var rimossi = [];
     var corpo = '<div class="grid grid-2">' + campo('Importo € *', inp('importo', decimale(c.importo), 'inputmode="decimal" required placeholder="0,00"')) + campo('Data', inp('data', c.data, 'type="date"')) + '</div>' +
       campo('Descrizione *', inp('descrizione', c.descrizione, 'required placeholder="Es. Cassa edile novembre, fattura colla…"')) +
-      '<div class="grid grid-2">' + campo('Categoria', '<select name="categoria">' + opzioni(CATEGORIE, c.categoria) + '</select>') + campo('Fornitore / ente', inp('fornitore', c.fornitore, 'placeholder="Es. Cassa Edile Bari"')) + '</div>' +
+      '<div class="grid grid-2">' + campo('Categoria', '<select name="categoria">' + opzioni(CATEGORIE, c.categoria) + '</select>') + campo('Fornitore / ente', inp('fornitore', c.fornitore, 'placeholder="Es. Cassa Edile Bari" list="g-fornitori"') +
+        '<datalist id="g-fornitori">' + fornitori().map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>') + '</div>' +
+      campo('IVA (importo IVA inclusa)', selIva('iva', c.iva)) +
       campo('Cantiere', '<select name="cantiere_id">' + opzioni(G.cantieri.slice().sort(function (a, b) { return a.nome.localeCompare(b.nome, 'it'); }).map(function (x) { return [x.id, x.nome + (x.stato === 'chiuso' ? ' (chiuso)' : '')]; }), c.cantiere_id || '', '— Nessuno: costo generale —') + '</select>') +
       '<label class="check"><input type="checkbox" name="pagato"' + (c.pagato !== false ? ' checked' : '') + '> Già pagato</label>' +
       '<div class="field"><span>Documenti (PDF o foto, max 3 MB l\'uno)</span><ul class="g-allegati" id="g-alleg"></ul>' +
@@ -1236,7 +1253,7 @@
       var importo = parseNum(v('importo'));
       if (!importo) throw new Error('Scrivi l\'importo, per esempio 350,00.');
       if (!v('descrizione')) throw new Error('Scrivi una descrizione del costo.');
-      var rec = Object.assign({}, c, { tipo: 'costo', importo: importo, data: v('data') || oggi(), descrizione: v('descrizione'), categoria: v('categoria'), fornitore: v('fornitore'),
+      var rec = Object.assign({}, c, { tipo: 'costo', importo: importo, iva: ivaVal(f.elements.iva.value), data: v('data') || oggi(), descrizione: v('descrizione'), categoria: v('categoria'), fornitore: v('fornitore'),
         cantiere_id: v('cantiere_id'), pagato: f.elements.pagato.checked, note: v('note') });
       rec.allegati = c.allegati.filter(function (a) { return rimossi.indexOf(a.id) < 0; });
       if (!rec.id) rec.id = uid();
@@ -1253,6 +1270,11 @@
       return salva([], [id]).then(function () { toast('Costo eliminato'); });
     } : null);
     var f = $('#g-dlg-f'), ul = $('#g-alleg');
+    /* fornitore già usato: propone la stessa IVA dell'ultima volta */
+    f.elements.fornitore.addEventListener('change', function () {
+      if (f.elements.iva.value !== '') return;
+      var u = ivaFornitore(f.elements.fornitore.value); if (u != null) f.elements.iva.value = String(u);
+    });
     function elencoAllegati() {
       var vis = c.allegati.filter(function (a) { return rimossi.indexOf(a.id) < 0; });
       ul.innerHTML = vis.map(function (a) {
@@ -1600,6 +1622,27 @@
   var prezziPreventivi = function () {
     return Promise.all(G.cantieri.filter(function (c) { return c.stato !== 'chiuso' && c.preventivo_id; }).map(function (c) { return caricaVociPreventivo(c.id); }));
   };
-  carica().then(squadraIniziale).then(function () { return Promise.all([guscio, prezziPreventivi()]); }).then(render).then(fineCaricamento)
+  /* Impostazione iniziale dell'IVA (una volta sola, solo dove non è ancora indicata):
+     cantieri Romito e Didonna → acconti al 10%; materiali del fornitore Mirisa → 22%. */
+  function ivaIniziale() {
+    var rec = [], cambi = [];
+    G.cantieri.forEach(function (c) {
+      if (!/romito|didonna/i.test(c.nome + ' ' + (c.cliente_nome || ''))) return;
+      var cc = JSON.parse(JSON.stringify(c)), mod = false;
+      if (cc.iva == null) { cc.iva = 10; mod = true; }
+      (cc.acconti || []).forEach(function (a) { if (a.iva == null) { a.iva = 10; mod = true; } });
+      if (mod) { rec.push(cc); cambi.push(c.nome + ' 10%'); }
+    });
+    var mirisa = function (t) { return /mirisa/i.test(t || ''); };
+    G.costi.forEach(function (c) { if (c.iva == null && (mirisa(c.fornitore) || mirisa(c.descrizione))) { rec.push(Object.assign({}, c, { iva: 22 })); cambi.push('costo Mirisa 22%'); } });
+    G.rapportini.forEach(function (r) {
+      if (!r.spese.some(function (s) { return s.iva == null && mirisa(s.descrizione); })) return;
+      var rc = JSON.parse(JSON.stringify(r)); rc.spese.forEach(function (s) { if (s.iva == null && mirisa(s.descrizione)) s.iva = 22; });
+      rec.push(rc); cambi.push('spesa Mirisa 22%');
+    });
+    if (!rec.length) return null;
+    return salva(rec).then(function () { toast('IVA impostata: ' + Array.from(new Set(cambi)).join(', ')); });
+  }
+  carica().then(squadraIniziale).then(ivaIniziale).then(function () { return Promise.all([guscio, prezziPreventivi()]); }).then(render).then(fineCaricamento)
     .catch(function (e) { fineCaricamento(); main.innerHTML = ''; errore(e.message); });
 })();

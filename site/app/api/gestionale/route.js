@@ -13,6 +13,8 @@ const id = (v) => (idValido(v) ? v : crypto.randomUUID());
 const rif = (v) => (idValido(v) ? v : "");
 const lista = (v, max, fn) => (Array.isArray(v) ? v.slice(0, max).map(fn).filter(Boolean) : []);
 const uno = (v, ammessi) => (ammessi.includes(v) ? v : ammessi[0]);
+/* aliquota IVA: 0 = senza IVA, null = non indicata (gli importi si intendono IVA inclusa) */
+const iva = (v) => (v === "" || v == null ? null : [0, 4, 5, 10, 22].includes(Number(v)) ? Number(v) : null);
 
 const SPESE = ["materiale", "trasporto", "noli", "subappalto", "smaltimento", "vitto", "altro"];
 const CATEGORIE_COSTO = ["materiale", "trasporto", "noli", "subappalto", "smaltimento", "vitto", "cassa_edile", "contributi", "assicurazioni",
@@ -28,10 +30,11 @@ const PULISCI = {
     codice: str(r.codice, 30), nome: str(r.nome, 160), cliente_id: rif(r.cliente_id), cliente_nome: str(r.cliente_nome, 200),
     indirizzo: str(r.indirizzo, 300), preventivo_id: rif(r.preventivo_id), importo_contratto: num(r.importo_contratto),
     stato: uno(r.stato, STATI_CANTIERE), data_inizio: data(r.data_inizio), data_fine: data(r.data_fine), note: str(r.note, 2000),
+    iva: iva(r.iva), /* IVA predefinita del cantiere (acconti) */
     /* acconti ricevuti dal cliente: si inseriscono poi nei consuntivi (conto) */
     acconti: lista(r.acconti, 200, (a) => (a && num(a.importo) > 0 ? {
       id: id(a.id), data: data(a.data) || new Date().toISOString().slice(0, 10), importo: num(a.importo),
-      metodo: uno(a.metodo, ["bonifico", "assegno", "contanti", "altro"]), descrizione: str(a.descrizione, 100), note: str(a.note, 500),
+      metodo: uno(a.metodo, ["bonifico", "assegno", "contanti", "altro"]), descrizione: str(a.descrizione, 100), note: str(a.note, 500), iva: iva(a.iva),
     } : null)),
   }),
   rapportino: (r) => ({
@@ -44,12 +47,12 @@ const PULISCI = {
       const cons = [...new Set([rif(l.consuntivo_id), ...lista(l.consuntivi, 20, (x) => rif(x) || null)].filter(Boolean))];
       return { id: id(l.id), descrizione: str(l.descrizione, 300), unita: str(l.unita, 12), quantita: num(l.quantita), consuntivo_id: cons[0] || "", consuntivi: cons };
     }),
-    spese: lista(r.spese, 60, (s) => (s && num(s.importo) ? { categoria: uno(s.categoria, SPESE), descrizione: str(s.descrizione, 200), importo: num(s.importo) } : null)),
+    spese: lista(r.spese, 60, (s) => (s && num(s.importo) ? { categoria: uno(s.categoria, SPESE), descrizione: str(s.descrizione, 200), importo: num(s.importo), iva: iva(s.iva) } : null)),
     note: str(r.note, 3000),
   }),
   costo: (r) => ({
     data: data(r.data) || new Date().toISOString().slice(0, 10), cantiere_id: rif(r.cantiere_id), categoria: uno(r.categoria, CATEGORIE_COSTO),
-    descrizione: str(r.descrizione, 300), fornitore: str(r.fornitore, 160), importo: num(r.importo), pagato: r.pagato !== false, note: str(r.note, 2000),
+    descrizione: str(r.descrizione, 300), fornitore: str(r.fornitore, 160), importo: num(r.importo), iva: iva(r.iva), pagato: r.pagato !== false, note: str(r.note, 2000),
     allegati: lista(r.allegati, 20, (a) => (a && rif(a.id) ? { id: a.id, nome: str(a.nome, 160), tipo: str(a.tipo, 80), dimensione: Number(a.dimensione) || 0 } : null)),
   }),
   consuntivo: (r) => ({

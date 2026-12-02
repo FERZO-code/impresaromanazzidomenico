@@ -1050,3 +1050,9 @@ div.g-body { isolation: isolate; min-height: 100svh; }
 .g-days.g-acc li.is-doppio .g-gia { background: var(--g-rosso); color: #fff; }
 .g-item .g-gia.is-doppio { background: var(--g-rosso); }
 .g-item .g-gia:not(.is-doppio) { background: rgb(11 107 87 / 12%); color: #0b6b57; }
+/* rapportino: IVA della spesa */
+.g-righe .g-qu .g-iva { flex: 0 0 auto; width: auto; min-width: 74px; font-size: .85rem; }
+.g-righe[data-spese] .g-qu { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, .95fr) 44px; gap: 6px; align-items: center; }
+.g-righe[data-spese] .g-qu > * { width: 100%; min-width: 0; box-sizing: border-box; }
+.g-righe[data-spese] .g-qu .g-iva { min-width: 0; padding-inline: 6px; }
+.g-righe[data-spese] .g-qu .del { width: 44px; }
