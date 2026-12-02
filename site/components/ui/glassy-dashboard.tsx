@@ -539,7 +539,7 @@ function Cantieri({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) {
               const m = c.consuntivato + c.acconti - c.costo;
               return <button className="gd-work-item" type="button" key={c.id} onClick={() => vai("#cantiere/" + c.id)}>
                 <span className="gd-work-titlerow"><strong>{c.nome}</strong><Ellipsis aria-hidden="true" /></span>
-                <span className="gd-work-detail">{c.cliente || "Nessun cliente indicato"} · costi {euro(c.costo)} · consuntivato {euro(c.consuntivato)}{c.acconti ? ` · acconti ${euro(c.acconti)}` : ""}</span>
+                <span className="gd-work-detail">{c.cliente || "Nessun cliente indicato"} · costi {euro(c.costo)} · consuntivato {euro(c.consuntivato)} · acconti {euro(c.acconti)}</span>
                 <span className="gd-work-meta"><b data-warn={m < 0}>{formatCount.segno(m)}</b><span>{c.daConsuntivare ? `${c.daConsuntivare} da consuntivare` : c.contratto ? `contratto ${euroK(c.contratto)}` : ""}</span></span>
               </button>;
             })}

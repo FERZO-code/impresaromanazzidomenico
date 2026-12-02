@@ -47,7 +47,7 @@ const PULISCI = {
       const cons = [...new Set([rif(l.consuntivo_id), ...lista(l.consuntivi, 20, (x) => rif(x) || null)].filter(Boolean))];
       return { id: id(l.id), descrizione: str(l.descrizione, 300), unita: str(l.unita, 12), quantita: num(l.quantita), consuntivo_id: cons[0] || "", consuntivi: cons };
     }),
-    spese: lista(r.spese, 60, (s) => (s && num(s.importo) ? { categoria: uno(s.categoria, SPESE), descrizione: str(s.descrizione, 200), importo: num(s.importo), iva: iva(s.iva) } : null)),
+    spese: lista(r.spese, 60, (s) => (s && num(s.importo) ? { id: id(s.id), categoria: uno(s.categoria, SPESE), descrizione: str(s.descrizione, 200), importo: num(s.importo), iva: iva(s.iva) } : null)),
     note: str(r.note, 3000),
   }),
   costo: (r) => ({

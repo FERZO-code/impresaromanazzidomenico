@@ -531,6 +531,8 @@
       '<span class="g-item-h"><b>' + esc(c.nome) + '</b><em class="g-st g-st--' + esc(c.stato) + '">' + esc(STATI[c.stato]) + '</em></span>' +
       '<span class="g-item-s">' + esc([c.cliente_nome, c.indirizzo].filter(Boolean).join(' · ') || 'Nessun cliente indicato') + '</span>' +
       '<span class="g-nums"><span><small>Ore</small>' + esc(qty(x.ore)) + '</span><span><small>Costi</small>' + esc(eur(x.costo)) + '</span><span><small>Consuntivato</small>' + esc(eur(x.consuntivato)) + '</span>' +
+      /* acconti non ancora inseriti in un consuntivo (imponibile): entrano nel margine del cantiere */
+      '<span class="is-acc"><small>Acconti</small>' + esc(eur(x.acconti)) + '</span>' +
       '<span' + (x.daConsuntivare ? ' class="is-warn"' : '') + '><small>Da consuntivare</small>' + x.daConsuntivare + '</span></span>' +
       (avanz != null ? '<span class="g-prog" title="Consuntivato sul contratto"><i style="width:' + Math.min(100, avanz * 100) + '%"></i></span><span class="g-item-s">' + esc(pct(avanz) + ' del contratto (' + eur(c.importo_contratto) + ')') + '</span>' : '') +
       '</a></li>';
@@ -590,7 +592,7 @@
       var squadra = G.operai.filter(function (o) { return o.cantiere_id === id && o.attivo; });
       h += '<section class="g-box"><h2 class="g-h3">Squadra assegnata</h2>' + (squadra.length ? '<ul class="g-chips-ro">' + squadra.map(function (o) { return '<li>' + esc(o.nome) + '</li>'; }).join('') + '</ul>' : '<p class="muted">Nessun operaio assegnato. Assegnali dalla sezione <a href="#operai">Operai</a>.</p>') + '</section>';
       h += '</div>';
-      var cc = G.costi.filter(function (k) { return k.cantiere_id === id; }).sort(function (a, b) { return b.data.localeCompare(a.data); });
+      var cc = tuttiCosti().filter(function (k) { return k.cantiere_id === id; }).sort(function (a, b) { return b.data.localeCompare(a.data); });
       h += '<div class="g-sec" style="margin-top:20px"><h2 class="g-h2" style="margin:0">Costi del cantiere</h2><button class="btn g-add" type="button" data-act="nuovo-costo" data-c="' + esc(id) + '">+ Costo</button></div>';
       h += cc.length ? '<ul class="g-list g-costi">' + cc.slice(0, 8).map(rigaCosto).join('') + '</ul>' + (cc.length > 8 ? '<a class="g-link" href="#costi">Tutti i ' + cc.length + ' costi →</a>' : '')
         : '<p class="muted g-sub">Nessun costo extra: fatture e spese registrate nella sezione Costi compariranno qui.</p>';
@@ -1117,7 +1119,7 @@
       });
       /* costi del cantiere riaddebitati: una voce "a corpo" per costo, collegata con rif = costo-ID.
          Si tolgono quelli non più scelti; per quelli già presenti si aggiorna solo l'importo (descrizione modificabile nell'editor). */
-      var costiScelti = (k.costi || []).map(function (id) { return byId(G.costi, id); }).filter(Boolean);
+      var costiScelti = (k.costi || []).map(function (id) { return costoDa(id); }).filter(Boolean);
       var rifScelti = costiScelti.map(function (x) { return rifCosto(x.id); });
       d.voci = d.voci.filter(function (v) { return !(v.rif && v.rif.indexOf('costo-') === 0) || rifScelti.indexOf(v.rif) > -1; });
       costiScelti.forEach(function (x) {
@@ -1165,16 +1167,16 @@
         '<strong>' + esc(qty(g.quantita) + ' ' + umLabel(g.unita)) + '</strong><button type="button" class="del" data-del-g="' + i + '" aria-label="Togli la voce: i lavori tornano da consuntivare">×</button></li>';
     }).join('') + '</ul>' : '<p class="muted">Nessun lavoro dai rapportini. Aggiungili dalla pagina <a href="#lavori/' + esc(k.cantiere_id) + '">Lavori</a>, oppure scrivi le righe direttamente nell\'editor.</p>';
     h += '</section>';
-    var costiC = G.costi.filter(function (x) { return x.cantiere_id === k.cantiere_id; }).sort(function (a, b) { return a.data.localeCompare(b.data); }), sceltiC = k.costi || [];
+    var costiC = tuttiCosti().filter(function (x) { return x.cantiere_id === k.cantiere_id; }).sort(function (a, b) { return a.data.localeCompare(b.data); }), sceltiC = k.costi || [];
     h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Costi da riaddebitare</h2><a class="g-link" href="#costi">Costi</a></div>';
     if (costiC.length) {
       var totCo = costiC.filter(function (x) { return sceltiC.indexOf(x.id) > -1; }).reduce(function (n, x) { return n + importoRiaddebito(x, k.ricarico); }, 0);
-      h += '<p class="muted" style="margin:0 0 8px">Spunta i costi del cantiere da far pagare al cliente (materiali, noli…): entrano nel conto come voci "a corpo", all\'imponibile più l\'eventuale ricarico.</p>' +
+      h += '<p class="muted" style="margin:0 0 8px">Spunta i costi del cantiere da far pagare al cliente (materiali, noli, spese dei rapportini…): entrano nel conto come voci "a corpo", all\'imponibile più l\'eventuale ricarico.</p>' +
         '<label class="field g-ricarico"><span>Ricarico sui costi %</span><input name="ricarico" inputmode="decimal" value="' + esc(k.ricarico ? decimale(k.ricarico) : '') + '" placeholder="0"></label>' +
         '<ul class="g-days g-acc">' + costiC.map(function (x) {
           var altri = consCosto(x.id).filter(function (y) { return y.id !== k.id; }), dentro = sceltiC.indexOf(x.id) > -1;
           return '<li class="' + (altri.length ? 'is-done' : '') + (altri.length && dentro ? ' is-doppio' : '') + '"><label class="check"><input type="checkbox" name="costo" value="' + esc(x.id) + '" data-gia="' + altri.length + '"' + (dentro ? ' checked' : '') + '>' +
-            '<span>' + esc(x.descrizione + (x.fornitore ? ' · ' + x.fornitore : '')) + '<small class="muted" style="display:block">' + esc(gg(x.data) + ' · ' + speseLabel(x.categoria) + (x.iva ? ' · ' + ivaLabel(x) + ', imponibile ' + eur2(netto(x)) : '')) + '</small></span></label>' +
+            '<span>' + esc(x.descrizione + (x.fornitore ? ' · ' + x.fornitore : '')) + '<small class="muted" style="display:block">' + esc(gg(x.data) + ' · ' + speseLabel(x.categoria) + (x.rapportino_id ? ' · dal rapportino' : '') + (x.iva ? ' · ' + ivaLabel(x) + ', imponibile ' + eur2(netto(x)) : '')) + '</small></span></label>' +
             '<b>' + esc(eur2(importoRiaddebito(x, k.ricarico))) + '</b>' +
             (altri.length ? '<span class="g-gia">' + (dentro ? '⚠ Riaddebitato due volte: è anche in ' : 'Già riaddebitato in ') + esc(altri.map(function (y) { return '«' + (y.titolo || 'Consuntivo') + '»'; }).join(', ')) + '</span>' : '') + '</li>';
         }).join('') + '</ul>' + (totCo ? '<p class="g-acc-tot">Costi nel conto: <b>' + esc(eur2(totCo)) + '</b> (imponibile' + (k.ricarico ? ' + ' + decimale(k.ricarico) + '% di ricarico' : '') + ', IVA del conto a parte)</p>' : '');
@@ -1220,14 +1222,28 @@
      Spese dell'impresa con documenti allegati (fatture, cassa edile, F24…).
      Un costo può essere legato a un cantiere oppure no (costo generale). */
   var filtroCosti = 'tutti', cantiereCosti = '', meseCosti = oggi().slice(0, 7);
+  /* Le spese scritte nei rapportini (generatore, noli, materiale comprato in giornata…) sono costi del cantiere
+     come quelli della sezione Costi: compaiono negli stessi elenchi (segnate "Dal rapportino", si modificano dal rapportino)
+     e si possono riaddebitare nel consuntivo. Nei conti del gestionale erano già contate una volta sola. */
+  var speseRapportini = function () {
+    var l = [];
+    G.rapportini.forEach(function (r) { r.spese.forEach(function (s2) {
+      if (!s2.id) return;
+      l.push({ id: s2.id, rapportino_id: r.id, data: r.data, cantiere_id: r.cantiere_id, categoria: s2.categoria, descrizione: s2.descrizione || speseLabel(s2.categoria),
+        fornitore: '', importo: s2.importo, iva: s2.iva, pagato: true, allegati: [], aggiornato: r.aggiornato });
+    }); });
+    return l;
+  };
+  var tuttiCosti = function () { return G.costi.concat(speseRapportini()); };
+  var costoDa = function (id) { return byId(G.costi, id) || speseRapportini().filter(function (x) { return x.id === id; })[0] || null; };
   var mesiCosti = function () {
-    var m = {}; m[oggi().slice(0, 7)] = 1; G.costi.forEach(function (c) { m[c.data.slice(0, 7)] = 1; });
+    var m = {}; m[oggi().slice(0, 7)] = 1; tuttiCosti().forEach(function (c) { m[c.data.slice(0, 7)] = 1; });
     return Object.keys(m).sort().reverse();
   };
   var nomeMese = function (k) { return new Date(k + '-15').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }); };
   var kb = function (n) { return n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
   function vistaCosti() {
-    var l = G.costi.filter(function (c) {
+    var l = tuttiCosti().filter(function (c) {
       if (meseCosti !== 'tutti' && c.data.slice(0, 7) !== meseCosti) return false;
       if (filtroCosti === 'generali' && c.cantiere_id) return false;
       if (filtroCosti === 'cantiere' && !c.cantiere_id) return false;
@@ -1236,14 +1252,15 @@
     }).sort(function (a, b) { return b.data.localeCompare(a.data) || (b.aggiornato || '').localeCompare(a.aggiornato || ''); });
     var tot = l.reduce(function (s, c) { return s + c.importo; }, 0);
     var gen = l.filter(function (c) { return !c.cantiere_id; }).reduce(function (s, c) { return s + c.importo; }, 0);
-    var doc = l.reduce(function (s, c) { return s + c.allegati.length; }, 0), senzaDoc = l.filter(function (c) { return !c.allegati.length; }).length;
+    var doc = l.reduce(function (s, c) { return s + c.allegati.length; }, 0), senzaDoc = l.filter(function (c) { return !c.allegati.length && !c.rapportino_id; }).length;
+    var daRap = l.filter(function (c) { return c.rapportino_id; }).length;
     var h = testa('Spese dell\'impresa', 'Costi.', '<button class="btn btn--flare" type="button" data-act="nuovo-costo">+ Nuovo</button>');
     h += '<div class="g-seg" role="group" aria-label="Tipo di costo">' + [['tutti', 'Tutti'], ['generali', 'Generali'], ['cantiere', 'Sui cantieri']].map(function (x) {
       return '<button type="button" data-fk="' + x[0] + '" aria-pressed="' + (x[0] === filtroCosti) + '">' + x[1] + '</button>'; }).join('') + '</div>';
     h += '<div class="g-filtri"><label class="field"><span>Mese</span><select id="costi-mese">' + opzioni([['tutti', 'Tutti i mesi']].concat(mesiCosti().map(function (k) { return [k, nomeMese(k)]; })), meseCosti) + '</select></label>' +
       '<label class="field"><span>Cantiere</span><select id="costi-cant">' + opzioni(G.cantieri.map(function (c) { return [c.id, c.nome]; }), cantiereCosti, 'Tutti') + '</select></label></div>';
     h += '<div class="g-kpis">' +
-      kpi(eur(tot), 'Totale', 'Somma dei costi mostrati qui sotto.', esc(l.length + (l.length === 1 ? ' costo' : ' costi'))) +
+      kpi(eur(tot), 'Totale', 'Somma dei costi mostrati qui sotto (IVA inclusa), comprese le spese scritte nei rapportini.', esc(l.length + (l.length === 1 ? ' costo' : ' costi') + (daRap ? ' · ' + daRap + ' dai rapportini' : ''))) +
       kpi(eur(gen), 'Costi generali', 'Costi non legati a un cantiere: cassa edile, contributi, assicurazioni, utenze, commercialista…') +
       kpi(eur(tot - gen), 'Sui cantieri', 'Costi attribuiti a un cantiere: entrano nei suoi costi e nel suo margine.') +
       kpi(String(doc), 'Documenti allegati', 'Fatture, ricevute e moduli caricati con i costi.', senzaDoc ? esc(senzaDoc + ' costi senza documento') : '', senzaDoc ? 'warn' : 'ok') + '</div>';
@@ -1252,6 +1269,12 @@
     main.innerHTML = h;
   }
   function rigaCosto(c) {
+    if (c.rapportino_id) return '<li><a class="g-item" href="#rapportino/' + esc(c.rapportino_id) + '">' +
+      '<span class="g-item-h"><b>' + esc(c.descrizione) + '</b><em class="g-imp-c">' + esc(eur(c.importo)) + '</em></span>' +
+      '<span class="g-item-s">' + esc(gg(c.data) + ' · ' + speseLabel(c.categoria) + (c.iva ? ' · ' + ivaLabel(c) + ', imponibile ' + eur(netto(c)) : c.iva === 0 ? ' · senza IVA' : '')) + '</span>' +
+      '<span class="g-costo-m"><em class="g-st">' + esc(nomeCantiere(c.cantiere_id)) + '</em><em class="g-st g-st--rap">Dal rapportino</em>' +
+      (consCosto(c.id).length ? '<em class="g-st' + (consCosto(c.id).length > 1 ? ' g-st--doppio' : '') + '">' + (consCosto(c.id).length > 1 ? '⚠ In ' + consCosto(c.id).length + ' conti' : 'Nel conto «' + esc(consCosto(c.id)[0].titolo || 'Consuntivo') + '»') + '</em>' : '') +
+      '</span></a></li>';
     return '<li><button type="button" class="g-item" data-act="modifica-costo" data-id="' + esc(c.id) + '">' +
       '<span class="g-item-h"><b>' + esc(c.descrizione) + '</b><em class="g-imp-c">' + esc(eur(c.importo)) + '</em></span>' +
       '<span class="g-item-s">' + esc(gg(c.data) + ' · ' + speseLabel(c.categoria) + (c.fornitore ? ' · ' + c.fornitore : '') + (c.iva ? ' · ' + ivaLabel(c) + ', imponibile ' + eur(netto(c)) : c.iva === 0 ? ' · senza IVA' : '')) + '</span>' +
@@ -1698,6 +1721,10 @@
     if (!rec.length) return null;
     return salva(rec).then(function () { toast('IVA impostata: ' + Array.from(new Set(cambi)).join(', ')); });
   }
-  carica().then(squadraIniziale).then(ivaIniziale).then(function () { return Promise.all([guscio, prezziPreventivi()]); }).then(render).then(fineCaricamento)
+  function idSpese() {
+    var rec = G.rapportini.filter(function (r) { return r.spese.some(function (s2) { return !s2.id; }); });
+    return rec.length ? salva(rec.map(function (r) { return JSON.parse(JSON.stringify(r)); })) : null;
+  }
+  carica().then(squadraIniziale).then(idSpese).then(ivaIniziale).then(function () { return Promise.all([guscio, prezziPreventivi()]); }).then(render).then(fineCaricamento)
     .catch(function (e) { fineCaricamento(); main.innerHTML = ''; errore(e.message); });
 })();
