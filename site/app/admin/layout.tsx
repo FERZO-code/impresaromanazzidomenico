@@ -17,7 +17,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;700&display=swap" precedence="default" />
-    <link rel="stylesheet" href="/assets/css/admin.css?v=49" precedence="default" />
+    <link rel="stylesheet" href="/assets/css/admin.css?v=50" precedence="default" />
     {children}
   </>;
 }

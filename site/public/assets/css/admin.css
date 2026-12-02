@@ -1041,3 +1041,12 @@ div.g-body { isolation: isolate; min-height: 100svh; }
 .g-mesi i { display: block; width: 100%; max-width: 28px; min-height: 2px; border-radius: 6px 6px 2px 2px; background: rgb(20 48 57 / 25%); }
 .g-mesi i.is-on { background: #FF680B; }
 .g-mesi small { font-size: .66rem; color: var(--gl-muted, #555); }
+
+/* editor: acconto che arriva dal cantiere (gestionale) */
+.acc li.is-cantiere { position: relative; padding-top: 18px; }
+.acc li.is-cantiere::before { content: "Dal cantiere"; position: absolute; top: 0; left: 0; font-size: .68rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #0b6b57; }
+.g-acc-tot { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgb(11 107 87 / 10%); font-size: .9rem; }
+.g-days.g-acc li .g-gia { background: rgb(20 48 57 / 10%); color: inherit; }
+.g-days.g-acc li.is-doppio .g-gia { background: var(--g-rosso); color: #fff; }
+.g-item .g-gia.is-doppio { background: var(--g-rosso); }
+.g-item .g-gia:not(.is-doppio) { background: rgb(11 107 87 / 12%); color: #0b6b57; }

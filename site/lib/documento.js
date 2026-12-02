@@ -27,7 +27,7 @@ export function pulisciDocumento(b) {
     sconto_valore: n(b.sconto_valore),
     sconto_tipo: b.sconto_tipo === "importo" ? "importo" : "percentuale",
     iva_percentuale: n(b.iva_percentuale),
-    acconti: (Array.isArray(b.acconti) ? b.acconti : []).slice(0, 20).map((a) => ({ descrizione: str(a.descrizione, 100), data: str(a.data, 10), importo: n(a.importo) })),
+    acconti: (Array.isArray(b.acconti) ? b.acconti : []).slice(0, 40).map((a) => ({ descrizione: str(a.descrizione, 100), data: str(a.data, 10), importo: n(a.importo), rif: str(a.rif, 64) })), /* rif: acconto del cantiere (gestionale) */
     condizioni: (Array.isArray(b.condizioni) ? b.condizioni : []).slice(0, 30).map((x) => str(x, 500)),
     note: str(b.note, 4000),
     /* conto creato dal gestionale: da quale consuntivo arriva */

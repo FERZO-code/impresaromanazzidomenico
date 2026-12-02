@@ -28,6 +28,11 @@ const PULISCI = {
     codice: str(r.codice, 30), nome: str(r.nome, 160), cliente_id: rif(r.cliente_id), cliente_nome: str(r.cliente_nome, 200),
     indirizzo: str(r.indirizzo, 300), preventivo_id: rif(r.preventivo_id), importo_contratto: num(r.importo_contratto),
     stato: uno(r.stato, STATI_CANTIERE), data_inizio: data(r.data_inizio), data_fine: data(r.data_fine), note: str(r.note, 2000),
+    /* acconti ricevuti dal cliente: si inseriscono poi nei consuntivi (conto) */
+    acconti: lista(r.acconti, 200, (a) => (a && num(a.importo) > 0 ? {
+      id: id(a.id), data: data(a.data) || new Date().toISOString().slice(0, 10), importo: num(a.importo),
+      metodo: uno(a.metodo, ["bonifico", "assegno", "contanti", "altro"]), descrizione: str(a.descrizione, 100), note: str(a.note, 500),
+    } : null)),
   }),
   rapportino: (r) => ({
     data: data(r.data) || new Date().toISOString().slice(0, 10), cantiere_id: rif(r.cantiere_id), meteo: str(r.meteo, 40),
@@ -55,6 +60,7 @@ const PULISCI = {
       origini: lista(g.origini, 400, (o) => (o && rif(o.rapportino_id) && rif(o.lavoro_id) ? { rapportino_id: o.rapportino_id, lavoro_id: o.lavoro_id } : null)),
     } : null)),
     note: str(r.note, 3000),
+    acconti: lista(r.acconti, 200, (x) => rif(x) || null), /* id degli acconti del cantiere inseriti in questo conto */
   }),
   /* dati annuali del bilancio (riclassificato), per gli indici della dashboard */
   bilancio: (r) => {

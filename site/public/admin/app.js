@@ -10,6 +10,7 @@
     s = String(s == null ? '' : s).replace(/[\s€]/g, '');
     if (!s) return null;
     if (s.indexOf(',') > -1) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); /* "5.000" = cinquemila */
     var n = Number(s);
     return isFinite(n) ? n : null;
   }
@@ -215,6 +216,8 @@
       '<input inputmode="decimal" placeholder="Importo €" aria-label="Importo dell\'acconto" autocomplete="off">' +
       '<button class="del" type="button" aria-label="Rimuovi acconto">×</button>';
     var f = li.querySelectorAll('input');
+    /* acconto registrato nel cantiere (gestionale): resta collegato, le modifiche tornano là */
+    if (a.rif) { li.dataset.rif = a.rif; li.title = 'Acconto registrato nel cantiere: se lo cambi qui si aggiorna anche là'; li.classList.add('is-cantiere'); }
     f[0].value = a.data || new Date().toISOString().slice(0, 10);
     f[1].value = a.descrizione || '';
     f[2].value = fmtNum(a.importo);
@@ -225,7 +228,7 @@
   function getAcconti() {
     return Array.prototype.map.call(accList.children, function (li) {
       var f = li.querySelectorAll('input');
-      return { data: f[0].value, descrizione: f[1].value.trim(), importo: parseNum(f[2].value) };
+      return { data: f[0].value, descrizione: f[1].value.trim(), importo: parseNum(f[2].value), rif: li.dataset.rif || '' };
     }).filter(function (a) { return a.importo; });
   }
   accList.addEventListener('click', function (e) {
