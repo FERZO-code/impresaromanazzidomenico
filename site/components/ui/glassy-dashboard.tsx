@@ -21,13 +21,13 @@ export type DatiDashboard = {
     costo: number; manodopera: number; spese: number; ore: number; oreSenzaCosto: number; consuntivato: number; acconti: number; accontiN: number;
     giorni: number; rapportini: number; attivi: number; cantieriTotali: number; daConsuntivare: number;
     mancanti: string[]; chiusi: number; margineConfermato: number | null; contratti: number; oggiFatto: boolean;
-    daFatturare: { valore: number; giornate: number; senzaPrezzo: number; eta: number | null };
+    daFatturare: { valore: number; giornate: number; senzaPrezzo: number; eta: number | null; acconti: number; residuo: number };
   };
   bilancio: DatiBilancio;
   iva: { debitoConti: number; debitoAcconti: number; debito: number; creditoCosti: number; creditoSpese: number; credito: number; saldo: number; senzaAliquota: number };
   soldi: { incassato: number; nelConti: number; daInserire: number; nDaInserire: number; totConti: number; daIncassare: number; passati: number;
     ultimi: { id: string; cid: string; cantiere: string; data: string; importo: number; netto: number; iva: string; metodo: string; conto: string | null; doppio: boolean }[] };
-  rendimento: { ora: Rend; prima: Rend | null; avanzamenti: { id: string; nome: string; contratto: number; valore: number; costo: number; avanz: number; costoSuContratto: number }[] };
+  rendimento: { ora: Rend; prima: Rend | null; avanzamenti: { id: string; nome: string; contratto: number; valore: number; costo: number; avanz: number; costoSuContratto: number; incassato: number; incassatoSuContratto: number }[] };
   serie: { labels: string[]; manodopera: number[]; spese: number[]; consuntivato: number[]; acconti: number[] };
   perCategoria: Voce[];
   perOperaio: Voce[];
@@ -38,10 +38,11 @@ export type DatiDashboard = {
 };
 type N = number | null;
 export type Rend = {
+  acconti: number; accontiLiberi: number; consuntivato: number; entrate: number; costoTotale: number; copAcconti: N; margineEntrate: N;
   valore: number; costiDiretti: number; generali: number; manodopera: number; spese: number; ore: number; oreSenzaCosto: number; copPrezzi: N;
   cpi: N; contribuzione: N; netto: N; incManodopera: N; incSpese: N; resaOraria: N; costoOrario: N; mqGu: N; saturazione: N; copertura: N;
-  giorniFeriali: number; squadra: number;
-  perCantiere: { id: string; nome: string; valore: number; costo: number; ore: number; cpi: N; margine: N; resaOraria: N; contratto: N }[];
+  giorniFeriali: number; giorniExtra: number; squadra: number;
+  perCantiere: { id: string; nome: string; valore: number; costo: number; ore: number; acconti: number; cpi: N; margine: N; resaOraria: N; contratto: N }[];
 };
 export interface GlassyDashboardProps {
   dati: (periodo: Periodo) => DatiDashboard;
@@ -427,6 +428,17 @@ function Rendimento({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) 
         frase={r.contribuzione == null ? "Nessun valore prodotto nel periodo." : `Su 100 € di lavoro fatto ne restano ${Math.round(r.contribuzione * 100)} per coprire i costi generali e guadagnare.`}
         formula="(Valore prodotto − costi diretti) ÷ valore prodotto. Obiettivo ≥ 25%"
         var={<Variazione ora={r.contribuzione} prima={p?.contribuzione} punti />} />
+      <Kpi titolo="Margine sulle entrate" valore={pc(r.margineEntrate)} tono={soglia(r.margineEntrate, 0.15, 0.05)}
+        frase={r.margineEntrate == null ? "Nessuna entrata nel periodo: né consuntivi né acconti." :
+          `Entrate ${euro(r.entrate)} (consuntivato ${euro(r.consuntivato)} + acconti non consuntivati ${euro(r.accontiLiberi)}) meno costi ${euro(r.costoTotale)}: resta il ${pc(r.margineEntrate)}.`}
+        formula="(Consuntivato + acconti − tutti i costi) ÷ entrate · come il margine della Panoramica. Obiettivo ≥ 15%"
+        var={<Variazione ora={r.margineEntrate} prima={p?.margineEntrate} punti />} />
+      <Kpi titolo="Copertura con acconti" valore={pc(r.copAcconti)} tono={soglia(r.copAcconti, 1, 0.5)}
+        frase={r.copAcconti == null ? "Nessun costo di cantiere nel periodo." : r.acconti === 0 ? "Nessun acconto incassato nel periodo: i costi dei cantieri li stai anticipando tu." :
+          r.copAcconti >= 1 ? `Gli acconti del periodo (${euro(r.acconti)}) coprono tutti i costi dei cantieri: lavori con i soldi dei clienti.` :
+          `Gli acconti (${euro(r.acconti)}) coprono il ${pc(r.copAcconti)} dei costi dei cantieri: il resto (${euro(r.costiDiretti - r.acconti)}) lo anticipi tu.`}
+        formula="Acconti incassati (imponibile) ÷ costi diretti dei cantieri. Obiettivo ≥ 100%"
+        var={<Variazione ora={r.copAcconti} prima={p?.copAcconti} punti />} />
       <Kpi titolo="Margine netto" valore={pc(r.netto)} tono={nettoT}
         frase={r.netto == null ? "Nessun valore prodotto nel periodo." : `Dopo anche i costi generali (${euro(r.generali)}: cassa edile, assicurazioni, consulenze…) resta il ${pc(r.netto)}.`}
         formula="(Valore prodotto − costi diretti − costi generali) ÷ valore prodotto. Obiettivo ≥ 15%"
@@ -445,36 +457,36 @@ function Rendimento({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) 
         formula="m² realizzati ÷ giornate-uomo (ore ÷ 8). Confrontalo nel tempo"
         var={<Variazione ora={r.mqGu} prima={p?.mqGu} />} />
       <Kpi titolo="Saturazione squadra" valore={pc(r.saturazione)} tono={satT}
-        frase={r.saturazione == null ? "Servono operai attivi e giorni lavorativi nel periodo." : `Su ${numero.format(r.squadra * r.giorniFeriali * 8)} ore disponibili (${r.squadra} operai × ${r.giorniFeriali} giorni feriali) ne sono state lavorate ${numero.format(r.ore)}.`}
-        formula="Ore lavorate ÷ (operai attivi × giorni feriali × 8). Obiettivo ≥ 85%"
+        frase={r.saturazione == null ? "Servono operai attivi e giorni lavorativi nel periodo." : `Su ${numero.format(r.squadra * (r.giorniFeriali + r.giorniExtra) * 8)} ore disponibili (${r.squadra} operai × ${r.giorniFeriali} giorni feriali${r.giorniExtra ? ` + ${r.giorniExtra} ${r.giorniExtra === 1 ? "sabato lavorato" : "sabati lavorati"}` : ""}) ne sono state lavorate ${numero.format(r.ore)}.`}
+        formula="Ore lavorate ÷ (operai attivi × giorni lun–ven, più i sabati lavorati, × 8). Obiettivo ≥ 85%"
         var={<Variazione ora={r.saturazione} prima={p?.saturazione} punti />} />
       <Kpi titolo="Lavoro da consuntivare" valore={euro(k.daFatturare.valore)} tono={etaT}
-        frase={!k.daFatturare.giornate ? "Tutto il lavoro fatto è già nei conti." : `Lavoro fatto e non ancora nei conti${k.daFatturare.eta != null ? `, fermo in media da ${k.daFatturare.eta} giorni` : ""}${k.daFatturare.senzaPrezzo ? ` (${k.daFatturare.senzaPrezzo} giornate senza prezzo escluse)` : ""}.`}
-        formula="Quantità non consuntivate × prezzo noto, a oggi. Età media obiettivo ≤ 20 giorni" />
+        frase={!k.daFatturare.giornate ? "Tutto il lavoro fatto è già nei conti." : `Lavoro fatto e non ancora nei conti${k.daFatturare.eta != null ? `, fermo in media da ${k.daFatturare.eta} ${k.daFatturare.eta === 1 ? "giorno" : "giorni"}` : ""}${k.daFatturare.senzaPrezzo ? ` (${k.daFatturare.senzaPrezzo} giornate senza prezzo escluse)` : ""}.${k.daFatturare.acconti ? ` Già pagati con acconti ${euro(k.daFatturare.acconti)}: restano ${euro(k.daFatturare.residuo)} da incassare.` : ""}`}
+        formula="Quantità non consuntivate × prezzo noto, a oggi, meno gli acconti non ancora consuntivati. Età media obiettivo ≤ 20 giorni" />
       <Kpi titolo="Copertura rapportini" valore={pc(r.copertura)} tono={copT}
         frase={r.copertura == null ? "Nessun giorno lavorativo nel periodo." : r.copertura >= 0.999 ? "Ogni giorno feriale ha il suo rapportino: i numeri sono completi." : `${Math.max(0, r.giorniFeriali - Math.round((r.copertura) * r.giorniFeriali))} giorni feriali senza rapportino: i numeri qui sopra sono incompleti.`}
-        formula="Giorni feriali con rapportino ÷ giorni feriali del periodo. Obiettivo ≥ 95%" />
+        formula="Giorni lun–ven con rapportino ÷ giorni lun–ven del periodo (il sabato è facoltativo). Obiettivo ≥ 95%" />
     </div>
 
     <div className="gd-analytics-grid">
-      <Panel title="Rendimento per cantiere" subtitle="Nel periodo: valore prodotto, costi diretti e indice di rendimento">
+      <Panel title="Rendimento per cantiere" subtitle="Nel periodo: valore prodotto, costi diretti, acconti incassati e indice di rendimento">
         {r.perCantiere.length ? <div className="gd-eng-tab" role="table" aria-label="Rendimento per cantiere">
-          <div role="row" className="gd-eng-th"><span role="columnheader">Cantiere</span><span role="columnheader">Valore</span><span role="columnheader">Costi</span><span role="columnheader">Indice</span><span role="columnheader">Margine</span></div>
+          <div role="row" className="gd-eng-th"><span role="columnheader">Cantiere</span><span role="columnheader">Valore</span><span role="columnheader">Costi</span><span role="columnheader">Incassato</span><span role="columnheader">Indice</span><span role="columnheader">Margine</span></div>
           {r.perCantiere.slice(0, 10).map(c => <button type="button" role="row" key={c.id} onClick={() => vai("#cantiere/" + c.id)}>
             <span role="cell"><b>{c.nome}</b><small>{c.resaOraria != null ? `${euro2(c.resaOraria)}/h · ` : ""}{numero.format(c.ore)} h</small></span>
-            <span role="cell">{euro(c.valore)}</span><span role="cell">{euro(c.costo)}</span>
+            <span role="cell">{euro(c.valore)}</span><span role="cell">{euro(c.costo)}</span><span role="cell" className="gd-inc">{euro(c.acconti)}</span>
             <span role="cell"><i className="gd-tono" data-tono={soglia(c.cpi, 1.25, 1)}>{dec(c.cpi)}</i></span>
             <span role="cell">{pc(c.margine)}</span>
           </button>)}
         </div> : <p className="gd-empty">Nessun lavoro nel periodo.</p>}
       </Panel>
-      <Panel title="Avanzamento sui contratti" subtitle="Cantieri aperti: lavoro fatto e costi rispetto all'importo del contratto">
+      <Panel title="Avanzamento sui contratti" subtitle="Cantieri aperti: lavoro fatto, incassato (striscia verde) e costi (tacca) rispetto al contratto">
         {d.rendimento.avanzamenti.length ? <div className="gd-avanz-list">{d.rendimento.avanzamenti.map(a => {
           const t: Tono = a.costoSuContratto > a.avanz + 0.1 ? "bad" : a.costoSuContratto > a.avanz * 0.8 ? "warn" : "ok";
           return <button type="button" key={a.id} onClick={() => vai("#cantiere/" + a.id)} data-tono={t}>
             <span className="gd-avanz-h"><b>{a.nome}</b><small>{euro(a.contratto)}</small></span>
-            <span className="gd-avanz-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, a.avanz * 100)}%` }} /><em style={{ left: `${Math.min(100, a.costoSuContratto * 100)}%` }} /></span>
-            <small>Fatto {pc(a.avanz)} · speso {pc(a.costoSuContratto)} del contratto{t === "bad" ? " — i costi corrono più del lavoro" : t === "warn" ? " — costi vicini al lavoro fatto" : ""}</small>
+            <span className="gd-avanz-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, a.avanz * 100)}%` }} /><b className="gd-avanz-inc" style={{ width: `${Math.min(100, a.incassatoSuContratto * 100)}%` }} /><em style={{ left: `${Math.min(100, a.costoSuContratto * 100)}%` }} /></span>
+            <small>Fatto {pc(a.avanz)} · incassato {pc(a.incassatoSuContratto)} · speso {pc(a.costoSuContratto)} del contratto{a.incassatoSuContratto < a.costoSuContratto ? " — stai anticipando più di quanto incassi" : ""}{t === "bad" ? " — i costi corrono più del lavoro" : t === "warn" ? " — costi vicini al lavoro fatto" : ""}</small>
           </button>; })}</div>
           : <p className="gd-empty">Inserisci l'importo del contratto nei cantieri per vedere l'avanzamento.</p>}
       </Panel>

@@ -1101,3 +1101,6 @@ div.g-body { isolation: isolate; min-height: 100svh; }
 .g-day.is-sel i { color: #7fe0c2; }
 .g-nota-ok { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: rgb(11 107 87 / 12%); color: #0b5a49; font-weight: 600; font-size: .9rem; }
 .g-filtri .g-cerca { grid-column: 1 / -1; }
+/* sabato: si può compilare, non è obbligatorio */
+.g-day.is-facolt { border-style: dotted; opacity: .7; }
+.g-day.is-facolt i::after { content: "facolt."; font-size: .55rem; font-weight: 700; color: inherit; opacity: .7; }

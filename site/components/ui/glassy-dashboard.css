@@ -509,3 +509,8 @@
 .gd-iva-panel .is-cred strong { color: var(--gd-soldi); }
 .gd-app[data-theme="dark"] .gd-iva-panel .is-deb strong { color: #ff9a85; }
 .gd-iva-panel .gd-eng-nota { margin-top: 0; }
+/* rendimento con gli acconti */
+.gd-eng-tab > * { grid-template-columns: minmax(0, 1.6fr) repeat(5, minmax(0, 1fr)); }
+.gd-eng-tab .gd-inc { color: var(--gd-soldi); font-weight: 750; }
+@media (max-width: 560px) { .gd-eng-tab > * { grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)) auto; } .gd-eng-tab > * > :nth-child(3) { display: none; } }
+.gd-avanz-bar .gd-avanz-inc { position: absolute; left: 0; bottom: -5px; height: 3px; border-radius: 3px; background: var(--gd-soldi); }

@@ -223,6 +223,10 @@
     });
     out.eta = out.valore > 0 ? Math.round(pesi / out.valore) : null;
     out.valore = r2(out.valore);
+    /* acconti non ancora in un consuntivo (imponibile): pagano lavoro che non è ancora nei conti */
+    out.acconti = 0;
+    G.cantieri.forEach(function (c) { (c.acconti || []).forEach(function (a) { if (!consAcconto(a.id).length) out.acconti += netto(a); }); });
+    out.acconti = r2(out.acconti); out.residuo = r2(Math.max(0, out.valore - out.acconti));
     return out;
   }
   /* giorni feriali (lun–ven) in un intervallo */
@@ -259,14 +263,25 @@
       });
     });
     G.costi.forEach(function (c) { if (c.cantiere_id && nelPeriodo(c.data, p)) (perCant[c.cantiere_id] || (perCant[c.cantiere_id] = { valore: 0, manodopera: 0, spese: 0, ore: 0 })).spese += netto(c); });
+    /* acconti incassati nel periodo (imponibile), consuntivati o no: soldi dei clienti */
+    var acc = 0;
+    G.cantieri.forEach(function (c) { (c.acconti || []).forEach(function (a) {
+      if (!nelPeriodo(a.data, p)) return;
+      acc += netto(a); var pc0 = perCant[c.id] || (perCant[c.id] = { valore: 0, manodopera: 0, spese: 0, ore: 0 }); pc0.acconti = (pc0.acconti || 0) + netto(a);
+    }); });
     var diretti = R.costo - R.generali, oreCosto = R.ore - R.oreSenzaCosto;
     var primo = G.rapportini.reduce(function (m, r) { return !m || r.data < m ? r.data : m; }, '');
     var da = p.da || primo, a = p.a || oggi();
     var fer = feriali(da, a > oggi() ? oggi() : a);
     var giorniFeriali = Object.keys(R.giorni).filter(function (d) { return new Date(d + 'T12:00:00').getDay() % 6; }).length;
+    /* sabato (e domenica) facoltativi: non contano come mancanti, ma se si è lavorato entrano nelle ore disponibili */
+    var extra = Object.keys(R.giorni).filter(function (d) { return !(new Date(d + 'T12:00:00').getDay() % 6) && d >= da && d <= a; }).length;
     var squadra = G.operai.filter(function (o) { return o.attivo; }).length;
     var div = function (n, d) { return d > 0 ? n / d : null; };
     return {
+      acconti: r2(acc), accontiLiberi: r2(R.acconti), consuntivato: r2(R.consuntivato), entrate: r2(R.entrate), costoTotale: r2(R.costo),
+      copAcconti: div(acc, diretti),                                  /* soldi dei clienti ÷ costi diretti */
+      margineEntrate: div(R.entrate - R.costo, R.entrate),            /* come il margine della Panoramica */
       valore: r2(x.valore), costiDiretti: r2(diretti), generali: r2(R.generali), manodopera: r2(R.manodopera), spese: r2(R.spese - R.generali), ore: R.ore,
       oreSenzaCosto: R.oreSenzaCosto, copPrezzi: div(x.prezzati, x.lavori),
       cpi: div(x.valore, diretti),                                    /* valore prodotto per ogni euro di costo diretto */
@@ -277,12 +292,12 @@
       resaOraria: div(x.valore, R.ore),                               /* valore prodotto per ora lavorata */
       costoOrario: div(R.manodopera, oreCosto),                       /* costo medio di un'ora di manodopera */
       mqGu: div(x.mq, R.ore / 8),                                     /* m² per giornata-uomo (8 h) */
-      saturazione: div(R.ore, squadra * fer * 8),                     /* ore lavorate / ore disponibili della squadra */
+      saturazione: div(R.ore, squadra * (fer + extra) * 8),           /* ore lavorate / ore disponibili della squadra */
       copertura: div(giorniFeriali, fer),                             /* giorni feriali con almeno un rapportino */
-      giorniFeriali: fer, squadra: squadra,
+      giorniFeriali: fer, giorniExtra: extra, squadra: squadra,
       perCantiere: Object.keys(perCant).map(function (id) {
         var v = perCant[id], c = cantiere(id), costo = v.manodopera + v.spese;
-        return { id: id, nome: c ? c.nome : 'Cantiere eliminato', valore: r2(v.valore), costo: r2(costo), ore: v.ore, cpi: div(v.valore, costo), margine: costo > 0 ? div(v.valore - costo, v.valore) : null,
+        return { id: id, nome: c ? c.nome : 'Cantiere eliminato', valore: r2(v.valore), costo: r2(costo), ore: v.ore, acconti: r2(v.acconti || 0), cpi: div(v.valore, costo), margine: costo > 0 ? div(v.valore - costo, v.valore) : null,
           resaOraria: div(v.valore, v.ore), contratto: c && c.importo_contratto || null };
       }).sort(function (a2, b) { return b.valore - a2.valore; }),
     };
@@ -291,8 +306,8 @@
   function avanzamenti(prezzo) {
     return G.cantieri.filter(function (c) { return c.stato !== 'chiuso' && c.importo_contratto > 0; }).map(function (c) {
       var v = 0; G.rapportini.forEach(function (r) { if (r.cantiere_id === c.id) r.lavori.forEach(function (l) { var p = prezzo(c.id, l); if (p != null && l.quantita) v += p * l.quantita; }); });
-      var x = perCantiere(c.id);
-      return { id: c.id, nome: c.nome, contratto: c.importo_contratto, valore: r2(v), costo: r2(x.costo), avanz: v / c.importo_contratto, costoSuContratto: x.costo / c.importo_contratto };
+      var x = perCantiere(c.id), inc = (c.acconti || []).reduce(function (n, a) { return n + netto(a); }, 0);
+      return { id: c.id, nome: c.nome, contratto: c.importo_contratto, valore: r2(v), costo: r2(x.costo), incassato: r2(inc), incassatoSuContratto: inc / c.importo_contratto, avanz: v / c.importo_contratto, costoSuContratto: x.costo / c.importo_contratto };
     }).sort(function (a, b) { return b.avanz - a.avanz; });
   }
   function datiDashboard(k) {
@@ -724,8 +739,9 @@
     var out = [];
     for (var i = 13; i >= 0; i--) {
       var d = spostaGiorno(oggi(), -i), w = new Date(d + 'T12:00:00').getDay(), fatto = giornoFatto(d);
-      if (!fatto && (w === 0 || w === 6)) continue;
-      out.push('<a href="#rapportino?d=' + d + '" class="g-day' + (fatto ? ' is-fatto' : ' is-manca') + (d === sel ? ' is-sel' : '') + '"' + (d === sel ? ' aria-current="date"' : '') + ' title="' + esc(gg(d, true) + (fatto ? ' · compilato' : ' · senza rapportino')) + '">' +
+      if (!fatto && w === 0 && d !== sel) continue;             /* domenica: solo se compilata */
+      var facolt = !fatto && (w === 6 || w === 0);              /* sabato: si può compilare, non è obbligatorio */
+      out.push('<a href="#rapportino?d=' + d + '" class="g-day' + (fatto ? ' is-fatto' : facolt ? ' is-facolt' : ' is-manca') + (d === sel ? ' is-sel' : '') + '"' + (d === sel ? ' aria-current="date"' : '') + ' title="' + esc(gg(d, true) + (fatto ? ' · compilato' : facolt ? ' · facoltativo' : ' · senza rapportino')) + '">' +
         '<small>' + esc(new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short' })) + '</small><b>' + (+d.slice(8)) + '</b><i aria-hidden="true">' + (fatto ? '✓' : '') + '</i></a>');
     }
     return '<nav class="g-days-strip" aria-label="Ultimi giorni">' + out.join('') + '</nav>';
