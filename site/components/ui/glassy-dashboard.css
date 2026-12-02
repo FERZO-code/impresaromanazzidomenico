@@ -476,3 +476,31 @@
   .gd-tree-n { min-width: 0; width: 100%; box-sizing: border-box; }
   .gd-tree > .gd-tree-n { width: 60%; }
 }
+
+/* ---------- + Soldi: incassi dai clienti ---------- */
+.gd-app { --gd-soldi: #0b7a5e; --gd-soldi-bg: rgb(11 122 94 / 12%); }
+.gd-app[data-theme="dark"] { --gd-soldi: #4fd1ad; --gd-soldi-bg: rgb(79 209 173 / 14%); }
+.gd-balance-actions:has(.gd-soldi) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gd-primary.gd-soldi { background: var(--gd-soldi); color: #fff; box-shadow: 0 6px 16px -6px rgb(11 122 94 / 70%); }
+.gd-app[data-theme="dark"] .gd-primary.gd-soldi { color: #062b22; }
+.gd-command-grid > .gd-soldi-panel { grid-column: 1 / -1; }
+.gd-soldi-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+@media (max-width: 640px) { .gd-soldi-nums { grid-template-columns: 1fr; } }
+.gd-soldi-nums > div { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: var(--gd-inner); }
+.gd-soldi-nums span { font-size: 11.5px; font-weight: 800; color: var(--gd-muted); }
+.gd-soldi-nums strong { font-size: 22px; font-weight: 850; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--gd-ink); }
+.gd-soldi-nums small { font-size: 11px; color: var(--gd-muted); }
+.gd-soldi-nums .is-in { background: var(--gd-soldi-bg); }
+.gd-soldi-nums .is-in strong { color: var(--gd-soldi); }
+.gd-soldi-nums [data-warn="true"] strong { color: #b86a00; }
+.gd-soldi-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gd-soldi-list button { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border: 0; border-radius: 14px; background: var(--gd-inner); color: var(--gd-ink); font: inherit; text-align: left; cursor: pointer; }
+.gd-soldi-list button:hover { background: var(--gd-raised); }
+.gd-piu { font-size: 15px; font-weight: 850; color: var(--gd-soldi); font-variant-numeric: tabular-nums; }
+.gd-soldi-list span { display: grid; min-width: 0; }
+.gd-soldi-list strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-soldi-list small { font-size: 11px; color: var(--gd-muted); }
+.gd-soldi-list em { font-style: normal; font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap; background: rgb(184 106 0 / 14%); color: #a35a00; }
+.gd-soldi-list em[data-stato="conto"] { background: var(--gd-soldi-bg); color: var(--gd-soldi); }
+.gd-soldi-list em[data-stato="doppio"] { background: #c4271b; color: #fff; }
+@media (max-width: 480px) { .gd-soldi-list button { grid-template-columns: auto minmax(0, 1fr); } .gd-soldi-list em { grid-column: 2; justify-self: start; } }

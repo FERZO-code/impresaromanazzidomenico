@@ -307,6 +307,29 @@
         daFatturare: valoreDaConsuntivare(prezzo),
         margineConfermato: chiusi.length ? mC : null, oggiFatto: G.rapportini.some(function (r) { return r.data === oggi(); }),
         contratti: G.cantieri.filter(function (c) { return c.stato !== 'chiuso'; }).reduce(function (a, c) { return a + (c.importo_contratto || 0); }, 0) },
+      /* soldi in entrata: acconti incassati nel periodo; quelli già scalati in un conto sono la parte pagata
+         di quel conto (non si sommano due volte). Da incassare = totale dei conti del periodo − acconti scalati. */
+      soldi: (function () {
+        var tutti = [];
+        G.cantieri.forEach(function (c) { (c.acconti || []).forEach(function (a) { tutti.push({ a: a, c: c, ks: consAcconto(a.id) }); }); });
+        var nel = tutti.filter(function (x) { return nelPeriodo(x.a.data, p); });
+        var somma = function (l) { return r2(l.reduce(function (n, x) { return n + x.a.importo; }, 0)); };
+        var conti = G.consuntivi.filter(function (k) { return nelPeriodo(k.data, p) && k.conto_id; });
+        var totConti = 0, scalati = 0;
+        conti.forEach(function (k) {
+          var d2 = byId(documenti, k.conto_id); if (d2 && d2.totale != null) totConti += d2.totale;
+          var c = cantiere(k.cantiere_id);
+          (k.acconti || []).forEach(function (aid) { var a = ((c && c.acconti) || []).filter(function (x) { return x.id === aid; })[0]; if (a) scalati += a.importo; });
+        });
+        var liberi = nel.filter(function (x) { return !x.ks.length; });
+        return {
+          incassato: somma(nel), nelConti: somma(nel.filter(function (x) { return x.ks.length; })), daInserire: somma(liberi), nDaInserire: liberi.length,
+          totConti: r2(totConti), daIncassare: r2(Math.max(0, totConti - scalati)),
+          ultimi: tutti.sort(function (x, y) { return y.a.data.localeCompare(x.a.data); }).slice(0, 8).map(function (x) {
+            return { id: x.a.id, cid: x.c.id, cantiere: x.c.nome, data: x.a.data, importo: x.a.importo, metodo: metodoLabel(x.a.metodo), conto: x.ks.length ? (x.ks[0].titolo || 'Consuntivo') : null, doppio: x.ks.length > 1 };
+          }),
+        };
+      })(),
       /* bilanci annuali inseriti a mano + una stima dell'anno in corso dal gestionale */
       bilancio: { anni: G.bilanci.slice().sort(function (a2, b2) { return b2.anno - a2.anno; }), stima: (function () {
         var y = intervallo('anno'), x = rendimento(y, prezzo);
@@ -335,6 +358,7 @@
       dati: datiDashboard, vai: function (h) { location.hash = h; }, vista: route().id,
       /* il bilancio si salva da dentro la dashboard */
       salvaBilancio: function (b) { var x = G.bilanci.filter(function (y) { return y.anno === b.anno; })[0]; return salva([Object.assign({ tipo: 'bilancio' }, b, { id: (x && x.id) || b.id || uid() })]).then(function () { vistaDashboardReact(); }); },
+      nuovoAcconto: function () { modificaAcconto(null, null); },
       eliminaBilancio: function (id) { return salva([], [id]).then(function () { vistaDashboardReact(); }); },
       backgroundImage: '/assets/img/photos/team-01-lg.jpg', logo: '/assets/img/brand/logo-rd.png', workspaceName: 'Romanazzi',
     });
@@ -793,6 +817,25 @@
   var consAcconto = function (aid) { return G.consuntivi.filter(function (k) { return (k.acconti || []).indexOf(aid) > -1; }); };
   var descrAcconto = function (a) { return a.descrizione || ('Acconto' + (a.metodo && a.metodo !== 'altro' ? ' (' + metodoLabel(a.metodo).toLowerCase() + ')' : '')); };
   function modificaAcconto(cid, aid) {
+    if (!cid) {
+      /* "+ Soldi" dalla dashboard: si sceglie il cantiere nel dialogo */
+      if (!G.cantieri.length) { alert('Crea prima un cantiere: gli incassi si registrano sul cantiere.'); return; }
+      var ultimo = (function () { try { return localStorage.getItem('rd-g-ultimo-cantiere') || ''; } catch (e) { return ''; } })();
+      var attivi0 = G.cantieri.filter(function (x) { return x.stato === 'attivo'; });
+      var corpo0 = '<p class="muted" style="margin:0">Registra un pagamento ricevuto dal cliente. Poi, nel consuntivo del cantiere, potrai scalarlo dal conto.</p>' +
+        campo('Cantiere *', '<select name="cid" required>' + opzCantieri(cantiere(ultimo) ? ultimo : (attivi0.length === 1 ? attivi0[0].id : ''), true) + '</select>') +
+        '<div class="grid grid-2">' + campo('Data', '<input type="date" name="data" value="' + esc(oggi()) + '">') + campo('Importo € *', inp('importo', '', 'inputmode="decimal" required')) + '</div>' +
+        campo('Pagato con', '<select name="metodo">' + opzioni(METODI, 'bonifico') + '</select>') +
+        campo('Descrizione nel conto (facoltativa)', inp('descrizione', '', 'placeholder="es. Acconto inizio lavori"'));
+      dialogo('+ Soldi incassati', corpo0, function (f) {
+        var cc0 = cantiere(f.elements.cid.value); if (!cc0) throw new Error('Scegli il cantiere.');
+        var imp0 = parseNum(f.elements.importo.value); if (!imp0 || imp0 <= 0) throw new Error("Scrivi l'importo, per esempio 2.500 o 2500,00.");
+        var cc = JSON.parse(JSON.stringify(cc0)); cc.acconti = cc.acconti || [];
+        cc.acconti.push({ id: uid(), data: f.elements.data.value || oggi(), importo: imp0, metodo: f.elements.metodo.value, descrizione: f.elements.descrizione.value.trim(), note: '' });
+        return salva([cc]).then(function () { toast('+ ' + eur2(imp0) + ' registrati su ' + cc.nome + ' ✓'); });
+      });
+      return;
+    }
     var c = cantiere(cid); if (!c) return;
     var a = aid ? (c.acconti || []).filter(function (x) { return x.id === aid; })[0] : null;
     var dentro = a ? consAcconto(a.id) : [];

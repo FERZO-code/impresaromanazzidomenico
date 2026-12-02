@@ -24,6 +24,8 @@ export type DatiDashboard = {
     daFatturare: { valore: number; giornate: number; senzaPrezzo: number; eta: number | null };
   };
   bilancio: DatiBilancio;
+  soldi: { incassato: number; nelConti: number; daInserire: number; nDaInserire: number; totConti: number; daIncassare: number;
+    ultimi: { id: string; cid: string; cantiere: string; data: string; importo: number; metodo: string; conto: string | null; doppio: boolean }[] };
   rendimento: { ora: Rend; prima: Rend | null; avanzamenti: { id: string; nome: string; contratto: number; valore: number; costo: number; avanz: number; costoSuContratto: number }[] };
   serie: { labels: string[]; manodopera: number[]; spese: number[]; consuntivato: number[] };
   perCategoria: Voce[];
@@ -45,6 +47,7 @@ export interface GlassyDashboardProps {
   vai: (hash: string) => void;
   vista?: string;
   salvaBilancio?: (b: Bilancio) => Promise<unknown>;
+  nuovoAcconto?: () => void;
   eliminaBilancio?: (id: string) => Promise<unknown>;
   backgroundImage?: string;
   logo?: string;
@@ -257,7 +260,7 @@ function UltimiRapportini({ d, vai }: { d: DatiDashboard; vai: (h: string) => vo
   </Panel>;
 }
 
-function Panoramica({ d, vai, open }: { d: DatiDashboard; vai: (h: string) => void; open: (v: View) => void }) {
+function Panoramica({ d, vai, open, soldi }: { d: DatiDashboard; vai: (h: string) => void; open: (v: View) => void; soldi?: () => void }) {
   const k = d.kpi, margine = k.consuntivato - k.costo, copertura = k.costo ? k.consuntivato / k.costo * 100 : 0;
   return <div className="gd-command-grid">
     <Panel title="Margine del periodo" subtitle="Consuntivato meno costi: indicativo finché il cantiere non è chiuso" className="gd-balance" action={<span className="gd-unit">EUR</span>}>
@@ -265,6 +268,7 @@ function Panoramica({ d, vai, open }: { d: DatiDashboard; vai: (h: string) => vo
       <div className="gd-balance-change"><span className="gd-delta" data-attention={copertura < 100}>{copertura < 100 ? <ArrowDownRight aria-hidden="true" /> : <ArrowUpRight aria-hidden="true" />}{Math.round(copertura)}%</span><span>dei costi coperti dal consuntivato</span></div>
       <div className="gd-balance-actions">
         <button type="button" className="gd-primary gd-flare" onClick={() => vai("#rapportino")}><Plus aria-hidden="true" />Rapportino</button>
+        {soldi && <button type="button" className="gd-primary gd-soldi" onClick={soldi}><Plus aria-hidden="true" />Soldi</button>}
         <button type="button" className="gd-secondary" onClick={() => open("andamento")}>Andamento <ArrowRight aria-hidden="true" /></button>
       </div>
       <div className="gd-streams" aria-label="Composizione">
@@ -296,8 +300,29 @@ function Panoramica({ d, vai, open }: { d: DatiDashboard; vai: (h: string) => vo
           <button type="button" className="gd-icon-button" aria-label="Apri il rapportino di oggi" onClick={() => vai("#rapportino")}><ArrowUpRight aria-hidden="true" /></button></div>
       </Panel>
     </div>
+    <SoldiInEntrata d={d} vai={vai} soldi={soldi} />
     <UltimiRapportini d={d} vai={vai} />
   </div>;
+}
+
+const euroC = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format;
+/* acconti incassati: "+ soldi". Quelli già scalati in un conto sono la parte pagata di quel conto. */
+function SoldiInEntrata({ d, vai, soldi }: { d: DatiDashboard; vai: (h: string) => void; soldi?: () => void }) {
+  const m = d.soldi;
+  return <Panel title="Soldi in entrata" subtitle="Acconti e pagamenti ricevuti dai clienti nel periodo" className="gd-soldi-panel"
+    action={soldi && <button type="button" className="gd-primary gd-soldi" onClick={soldi}><Plus aria-hidden="true" />Soldi</button>}>
+    <div className="gd-soldi-nums">
+      <div className="is-in"><span>Incassato</span><strong>+{euroC(m.incassato)}</strong><small>{m.nelConti ? `${euroC(m.nelConti)} già scalati nei conti` : "nel periodo"}</small></div>
+      <div><span>Da incassare sui conti</span><strong>{euroC(m.daIncassare)}</strong><small>{m.totConti ? `su ${euroC(m.totConti)} di conti (IVA compresa)` : "nessun conto nel periodo"}</small></div>
+      <div data-warn={m.nDaInserire > 0}><span>Da inserire in un conto</span><strong>{euroC(m.daInserire)}</strong><small>{m.nDaInserire ? `${m.nDaInserire} ${m.nDaInserire === 1 ? "acconto" : "acconti"}: scalali nel consuntivo` : "tutto già scalato"}</small></div>
+    </div>
+    {m.ultimi.length ? <ul className="gd-soldi-list">{m.ultimi.map(a => <li key={a.id}><button type="button" onClick={() => vai(`#cantiere/${a.cid}/acconti`)}>
+      <b className="gd-piu">+{euroC(a.importo)}</b>
+      <span><strong>{a.cantiere}</strong><small>{dataBreve(a.data)}{a.metodo ? ` · ${a.metodo}` : ""}</small></span>
+      <em data-stato={a.doppio ? "doppio" : a.conto ? "conto" : "libero"}>{a.doppio ? "⚠ in più conti" : a.conto ? `nel conto «${a.conto}»` : "da inserire"}</em>
+    </button></li>)}</ul>
+      : <p className="gd-empty">Nessun incasso registrato. Usa «+ Soldi» quando il cliente ti paga un acconto.</p>}
+  </Panel>;
 }
 
 function Andamento({ d, scarica }: { d: DatiDashboard; scarica: () => void }) {
@@ -586,7 +611,7 @@ function Cerca({ d, select, vai, close }: { d: DatiDashboard; select: (v: View) 
 
 type Modal = "cerca" | "avvisi" | null;
 
-function GlassyDashboard({ dati, vai, vista, salvaBilancio, eliminaBilancio, backgroundImage, logo, workspaceName = "Romanazzi", panelFrost = 12, initialTheme = "light" }: GlassyDashboardProps) {
+function GlassyDashboard({ dati, vai, vista, salvaBilancio, eliminaBilancio, nuovoAcconto, backgroundImage, logo, workspaceName = "Romanazzi", panelFrost = 12, initialTheme = "light" }: GlassyDashboardProps) {
   const [view, setView] = useState<View>(daHash);
   const [active, setActive] = useState(view);
   const [periodo, setPeriodo] = useState<Periodo>(() => { try { return (localStorage.getItem("rd-g-periodo") as Periodo) || "mese"; } catch { return "mese"; } });
@@ -678,7 +703,7 @@ function GlassyDashboard({ dati, vai, vista, salvaBilancio, eliminaBilancio, bac
               </div>
             </header>
             <div className="gd-content" ref={content} key={view + periodo} data-view={view}>
-              {view === "panoramica" && <Panoramica d={d} vai={vai} open={select} />}
+              {view === "panoramica" && <Panoramica d={d} vai={vai} open={select} soldi={nuovoAcconto} />}
               {view === "andamento" && <Andamento d={d} scarica={scarica} />}
               {view === "indicatori" && <Indicatori d={d} vai={vai} />}
               {view === "cantieri" && <Cantieri d={d} vai={vai} />}
