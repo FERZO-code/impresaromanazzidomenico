@@ -19,7 +19,7 @@ const SCHEDE = [
   { k: "preventivi", href: "/admin/preventivo.html", t: "Preventivi", s: "Nuovo preventivo o conto lavori, con PDF" },
   { k: "richieste", href: "/admin/richieste.html", t: "Richieste", s: "Richieste di preventivo arrivate dal sito" },
   { k: "archivio", href: "/admin/archivio.html", t: "Archivio", s: "Preventivi e conti salvati" },
-  { k: "costi", href: "/admin/cantieri.html#costi", t: "Costi", s: "Spese dell'impresa e documenti: cassa edile, fatture…" },
+  { k: "costi", href: "/admin/cantieri.html#costi", t: "Costi", s: "Costi dell'impresa e documenti: cassa edile, fatture…" },
   { k: "clienti", href: "/admin/clienti.html", t: "Clienti", s: "Rubrica con contatti e dati" },
 ];
 
