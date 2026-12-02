@@ -680,7 +680,7 @@ function GlassyDashboard({ dati, vai, vista, salvaBilancio, eliminaBilancio, nuo
   const current = views.find(v => v.id === view)!;
   const avvisi = [
     ...(d.kpi.oggiFatto ? [] : [{ t: "Rapportino di oggi da inserire", s: "Ore, lavori e costi della giornata", h: "#rapportino" }]),
-    ...(d.kpi.mancanti.length ? [{ t: `${d.kpi.mancanti.length} giorni senza rapportino`, s: d.kpi.mancanti.slice(0, 5).map(dataBreve).join(", "), h: "#rapportino" }] : []),
+    ...(d.kpi.mancanti.length ? [{ t: `${d.kpi.mancanti.length} giorni senza rapportino`, s: d.kpi.mancanti.slice(0, 5).map(dataBreve).join(", "), h: `#rapportino?d=${d.kpi.mancanti[0]}` }] : []),
     ...(d.kpi.daConsuntivare ? [{ t: `${d.kpi.daConsuntivare} lavori da consuntivare`, s: "Cumulali e inseriscili in un consuntivo", h: "#lavori" }] : []),
     ...(d.kpi.oreSenzaCosto ? [{ t: "Operai senza costo orario", s: `${numero.format(d.kpi.oreSenzaCosto)} h non entrano nei costi`, h: "#operai" }] : []),
   ];

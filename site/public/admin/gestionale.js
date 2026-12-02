@@ -697,20 +697,46 @@
     }
     return { cantiere_id: c, ore: [], lavori: [], spese: [], note: '' };
   }
-  function vistaRapportino(id, cid) {
+  function vistaRapportino(id, cid, data) {
     if (!G.cantieri.length) { main.innerHTML = testa('Rapportino', 'Prima un cantiere.') + vuoto('Nessun cantiere', 'Il rapportino si collega a un cantiere: creane uno, poi torna qui.', '<a class="btn btn--flare" href="#cantiere/nuovo">+ Nuovo cantiere</a>'); return; }
     if (id) {
       var r = byId(G.rapportini, id);
       if (!r) { main.innerHTML = vuoto('Rapportino non trovato', 'Forse è stato eliminato.', '<a class="btn" href="#dashboard">Dashboard</a>'); return; }
-      /* si apre tutta la giornata: tutti i cantieri di quella data */
-      var stessi = G.rapportini.filter(function (x) { return x.data === r.data; }).sort(function (a, b) { return a.id === id ? -1 : b.id === id ? 1 : 0; });
-      bozza = { data: r.data, meteo: r.meteo || '', esistente: true, rimossi: [], blocchi: JSON.parse(JSON.stringify(stessi)) };
-    } else bozza = { data: oggi(), meteo: '', rimossi: [], blocchi: [nuovoBlocco(cid)] };
+      bozza = bozzaGiorno(r.data, id);
+    } else {
+      /* "+" o una data scelta: se quel giorno ha già un rapportino si apre quello, da modificare,
+         invece di crearne un doppione; dal cantiere ("+ Rapportino") si aggiunge il suo blocco se manca */
+      var giorno = /^\d{4}-\d{2}-\d{2}$/.test(data || '') ? data : oggi();
+      bozza = giornoFatto(giorno) ? bozzaGiorno(giorno) : { data: giorno, meteo: '', rimossi: [], blocchi: [nuovoBlocco(cid)] };
+      if (bozza.esistente && cid && cantiere(cid) && !bozza.blocchi.some(function (b) { return b.cantiere_id === cid; })) bozza.blocchi.push(nuovoBlocco(cid));
+    }
     disegnaRapportino();
+  }
+  var giornoFatto = function (d) { return G.rapportini.some(function (x) { return x.data === d; }); };
+  /* tutta la giornata: tutti i cantieri di quella data (quello aperto per primo) */
+  function bozzaGiorno(d, primoId) {
+    var stessi = G.rapportini.filter(function (x) { return x.data === d; }).sort(function (a, b) { return a.id === primoId ? -1 : b.id === primoId ? 1 : 0; });
+    return { data: d, meteo: (stessi[0] && stessi[0].meteo) || '', esistente: true, rimossi: [], blocchi: JSON.parse(JSON.stringify(stessi)) };
+  }
+  var spostaGiorno = function (d, n) { var x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  /* ultimi 14 giorni: quelli compilati (✓) e quelli feriali mancanti, per aprirli con un tocco */
+  function stripGiorni(sel) {
+    var out = [];
+    for (var i = 13; i >= 0; i--) {
+      var d = spostaGiorno(oggi(), -i), w = new Date(d + 'T12:00:00').getDay(), fatto = giornoFatto(d);
+      if (!fatto && (w === 0 || w === 6)) continue;
+      out.push('<a href="#rapportino?d=' + d + '" class="g-day' + (fatto ? ' is-fatto' : ' is-manca') + (d === sel ? ' is-sel' : '') + '"' + (d === sel ? ' aria-current="date"' : '') + ' title="' + esc(gg(d, true) + (fatto ? ' · compilato' : ' · senza rapportino')) + '">' +
+        '<small>' + esc(new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short' })) + '</small><b>' + (+d.slice(8)) + '</b><i aria-hidden="true">' + (fatto ? '✓' : '') + '</i></a>');
+    }
+    return '<nav class="g-days-strip" aria-label="Ultimi giorni">' + out.join('') + '</nav>';
   }
   function disegnaRapportino() {
     var R = bozza, h = '<a class="g-back" href="#dashboard">← Indietro</a>';
-    h += testa(R.esistente ? 'Modifica rapportino' : 'Rapportino giornaliero', gg(R.data, true));
+    h += testa(R.esistente ? 'Modifica rapportino' : 'Rapportino giornaliero', gg(R.data, true),
+      '<div class="g-giorno-nav"><a class="btn" href="#rapportino?d=' + spostaGiorno(R.data, -1) + '" aria-label="Giorno prima">‹</a>' +
+      (R.data < oggi() ? '<a class="btn" href="#rapportino?d=' + spostaGiorno(R.data, 1) + '" aria-label="Giorno dopo">›</a>' : '<span class="btn" aria-disabled="true">›</span>') + '</div>');
+    h += stripGiorni(R.data);
+    if (R.esistente) h += '<p class="g-nota-ok">✓ Rapportino già compilato: qui vedi quello che è stato inserito e puoi modificarlo. Per un altro cantiere dello stesso giorno usa «+ Aggiungi un altro cantiere» in fondo.</p>';
     h += '<form id="rap" class="g-form" novalidate>';
     h += '<section class="g-box">' + campo('Data', '<input type="date" name="data" value="' + esc(R.data) + '" required>') +
       '<div class="g-meteo" role="group" aria-label="Meteo">' + ['Sereno', 'Nuvoloso', 'Pioggia', 'Vento', 'Freddo'].map(function (m) { return '<button type="button" data-meteo="' + m + '" aria-pressed="' + (R.meteo === m) + '">' + m + '</button>'; }).join('') + '</div></section>';
@@ -742,7 +768,7 @@
         h += '<ul class="g-ore">' + squadra.map(function (o) {
           var riga = b.ore.filter(function (x) { return x.operaio_id === o.id; })[0];
           var altrove = (oreGiorno[o.id] || []).filter(function (x) { return x.bi !== bi; });
-          var nota = altrove.length ? 'Oggi anche su ' + altrove.map(function (x) { var c = cantiere(R.blocchi[x.bi].cantiere_id); return (c ? c.nome : 'altro cantiere') + ' (' + qty(x.ore) + ' h)'; }).join(', ')
+          var nota = altrove.length ? (R.data === oggi() ? 'Oggi anche su ' : 'Quel giorno anche su ') + altrove.map(function (x) { var c = cantiere(R.blocchi[x.bi].cantiere_id); return (c ? c.nome : 'altro cantiere') + ' (' + qty(x.ore) + ' h)'; }).join(', ')
             : (o.cantiere_id === b.cantiere_id && b.cantiere_id ? 'Assegnato a questo cantiere' : (o.cantiere_id ? nomeCantiere(o.cantiere_id) : (o.mansione || 'Non assegnato')));
           return '<li class="' + (riga ? 'is-on' : '') + (altrove.length ? ' is-altrove' : '') + '"><button type="button" class="g-ore-n" data-op="' + esc(o.id) + '"' + pre + ' aria-pressed="' + !!riga + '"><b>' + esc(o.nome) + '</b><small>' + esc(nota) + '</small></button>' +
             (riga ? '<span class="g-step"><button type="button" data-ore="-0.5" data-op="' + esc(o.id) + '"' + pre + ' aria-label="Mezz\'ora in meno">−</button><input inputmode="decimal" data-ore-in="' + esc(o.id) + '"' + pre + ' value="' + esc(qty(riga.ore)) + '" aria-label="Ore di ' + esc(o.nome) + '"><button type="button" data-ore="0.5" data-op="' + esc(o.id) + '"' + pre + ' aria-label="Mezz\'ora in più">+</button></span>' : '<span class="g-ore-add">Aggiungi</span>') + '</li>';
@@ -782,6 +808,8 @@
     h += '<div class="g-save"><button class="btn btn--flare" type="submit">Salva rapportino</button>' + (R.esistente ? '<button class="btn danger" type="button" data-act="elimina-rap">Elimina</button>' : '') + '</div>';
     h += '</form>';
     main.innerHTML = h;
+    /* la striscia dei giorni mostra il giorno aperto */
+    var sel = $('.g-days-strip .is-sel'); if (sel) { var st = sel.parentNode; st.scrollLeft += sel.getBoundingClientRect().left - st.getBoundingClientRect().left - st.clientWidth / 2 + sel.clientWidth / 2; }
   }
   /* legge i campi del modulo dentro la bozza (prima di ridisegnare) */
   function leggiRapportino() {
@@ -1221,15 +1249,14 @@
   /* ================= COSTI =================
      Costi dell'impresa con documenti allegati (fatture, cassa edile, F24…).
      Un costo può essere legato a un cantiere oppure no (costo generale). */
-  var filtroCosti = 'tutti', cantiereCosti = '', meseCosti = oggi().slice(0, 7);
+  var filtroCosti = 'tutti', cantiereCosti = '', meseCosti = 'tutti', cercaCosti = '';
   /* I costi scritti nei rapportini (generatore, noli, materiale comprato in giornata…) sono costi del cantiere
      come quelli della sezione Costi: compaiono negli stessi elenchi (segnate "Dal rapportino", si modificano dal rapportino)
      e si possono riaddebitare nel consuntivo. Nei conti del gestionale erano già contate una volta sola. */
   var speseRapportini = function () {
     var l = [];
-    G.rapportini.forEach(function (r) { r.spese.forEach(function (s2) {
-      if (!s2.id) return;
-      l.push({ id: s2.id, rapportino_id: r.id, data: r.data, cantiere_id: r.cantiere_id, categoria: s2.categoria, descrizione: s2.descrizione || speseLabel(s2.categoria),
+    G.rapportini.forEach(function (r) { r.spese.forEach(function (s2, i) {
+      l.push({ id: s2.id || ('r-' + r.id + '-' + i), rapportino_id: r.id, data: r.data, cantiere_id: r.cantiere_id, categoria: s2.categoria, descrizione: s2.descrizione || speseLabel(s2.categoria),
         fornitore: '', importo: s2.importo, iva: s2.iva, pagato: true, allegati: [], aggiornato: r.aggiornato });
     }); });
     return l;
@@ -1247,6 +1274,8 @@
       if (meseCosti !== 'tutti' && c.data.slice(0, 7) !== meseCosti) return false;
       if (filtroCosti === 'generali' && c.cantiere_id) return false;
       if (filtroCosti === 'cantiere' && !c.cantiere_id) return false;
+      if (filtroCosti === 'rapportini' && !c.rapportino_id) return false;
+      if (cercaCosti && norm(c.descrizione + ' ' + (c.fornitore || '') + ' ' + speseLabel(c.categoria) + ' ' + (c.cantiere_id ? nomeCantiere(c.cantiere_id) : '')).indexOf(norm(cercaCosti)) < 0) return false;
       if (cantiereCosti && c.cantiere_id !== cantiereCosti) return false;
       return true;
     }).sort(function (a, b) { return b.data.localeCompare(a.data) || (b.aggiornato || '').localeCompare(a.aggiornato || ''); });
@@ -1255,9 +1284,9 @@
     var doc = l.reduce(function (s, c) { return s + c.allegati.length; }, 0), senzaDoc = l.filter(function (c) { return !c.allegati.length && !c.rapportino_id; }).length;
     var daRap = l.filter(function (c) { return c.rapportino_id; }).length;
     var h = testa('Costi dell\'impresa', 'Costi.', '<button class="btn btn--flare" type="button" data-act="nuovo-costo">+ Nuovo</button>');
-    h += '<div class="g-seg" role="group" aria-label="Tipo di costo">' + [['tutti', 'Tutti'], ['generali', 'Generali'], ['cantiere', 'Sui cantieri']].map(function (x) {
+    h += '<div class="g-seg" role="group" aria-label="Tipo di costo">' + [['tutti', 'Tutti'], ['generali', 'Generali (senza cantiere)'], ['cantiere', 'Sui cantieri'], ['rapportini', 'Dai rapportini']].map(function (x) {
       return '<button type="button" data-fk="' + x[0] + '" aria-pressed="' + (x[0] === filtroCosti) + '">' + x[1] + '</button>'; }).join('') + '</div>';
-    h += '<div class="g-filtri"><label class="field"><span>Mese</span><select id="costi-mese">' + opzioni([['tutti', 'Tutti i mesi']].concat(mesiCosti().map(function (k) { return [k, nomeMese(k)]; })), meseCosti) + '</select></label>' +
+    h += '<div class="g-filtri"><label class="field g-cerca"><span>Cerca</span><input type="search" id="costi-q" value="' + esc(cercaCosti) + '" placeholder="es. generatore, Biosquadra" autocomplete="off"></label><label class="field"><span>Mese</span><select id="costi-mese">' + opzioni([['tutti', 'Tutti i mesi']].concat(mesiCosti().map(function (k) { return [k, nomeMese(k)]; })), meseCosti) + '</select></label>' +
       '<label class="field"><span>Cantiere</span><select id="costi-cant">' + opzioni(G.cantieri.map(function (c) { return [c.id, c.nome]; }), cantiereCosti, 'Tutti') + '</select></label></div>';
     h += '<div class="g-kpis">' +
       kpi(eur(tot), 'Totale', 'Somma dei costi mostrati qui sotto (IVA inclusa), compresi i costi scritti nei rapportini.', esc(l.length + (l.length === 1 ? ' costo' : ' costi') + (daRap ? ' · ' + daRap + ' dai rapportini' : ''))) +
@@ -1484,7 +1513,7 @@
     if (r.v === 'cantiere' && r.id === 'nuovo') { history.replaceState(null, '', '#cantieri'); vistaCantieri(); modificaCantiere(null); return; }
     if (r.v === 'cantieri') vistaCantieri();
     else if (r.v === 'cantiere') vistaCantiere(r.id, r.sub);
-    else if (r.v === 'rapportino') vistaRapportino(r.id, r.qs.get('c'));
+    else if (r.v === 'rapportino') vistaRapportino(r.id, r.qs.get('c'), r.qs.get('d'));
     else if (r.v === 'lavori') { vistaLavori(r.id); if (r.id) caricaVociPreventivo(r.id); }
     else if (r.v === 'consuntivo') vistaConsuntivo(r.id);
     else if (r.v === 'operai') vistaOperai();
@@ -1637,6 +1666,7 @@
     var t = e.target;
     if (t.id === 'costi-cant') { cantiereCosti = t.value; vistaCosti(); return; }
     if (t.id === 'costi-mese') { meseCosti = t.value; vistaCosti(); return; }
+    if (t.id === 'costi-q') { cercaCosti = t.value; vistaCosti(); return; }
     /* consuntivo: acconto già scalato in un altro conto → conferma esplicita, poi resta segnato in rosso */
     if ((t.name === 'costo' || t.name === 'ricarico') && t.closest('#cons')) {
       if (t.name === 'costo' && t.checked && +t.dataset.gia > 0 && !confirm("ATTENZIONE: questo costo è già riaddebitato in un altro conto.\n\nSe lo inserisci anche qui il cliente lo paga due volte. Inserirlo comunque?")) { t.checked = false; return; }
@@ -1652,7 +1682,31 @@
       if (t.dataset.grp) $$('#cumulo input[data-in="' + t.dataset.grp.replace(/"/g, '\\"') + '"][data-gia="0"]').forEach(function (i) { i.checked = t.checked; });
       aggiornaBarraCumulo(); return;
     }
+    if (t.closest('#rap') && t.name === 'data' && t.value && t.value !== bozza.data) {
+      var nuova = t.value, altri = G.rapportini.filter(function (x) { return x.data === nuova; });
+      if (!bozza.esistente) {
+        /* rapportino nuovo: se quel giorno è già compilato si apre quello */
+        if (altri.length) {
+          leggiRapportino();
+          var scritto = bozza.blocchi.some(function (b) { return b.ore.length || b.lavori.some(function (l) { return l.descrizione; }) || b.spese.some(function (x) { return x.importo; }) || (b.note || '').trim(); });
+          if (scritto && !confirm('Il ' + gg(nuova, true) + ' ha già un rapportino: lo apro per modificarlo.\n\nQuello che hai scritto qui non viene salvato. Continuare?')) { t.value = bozza.data; return; }
+          location.hash = '#rapportino?d=' + nuova; return;
+        }
+        ridisegna(); return;
+      }
+      /* rapportino esistente: si sposta la giornata a un'altra data */
+      var propri = bozza.blocchi.map(function (b) { return b.id; });
+      var giaLa = altri.filter(function (x) { return propri.indexOf(x.id) < 0; });
+      if (!confirm('Spostare questo rapportino dal ' + gg(bozza.data, true) + ' al ' + gg(nuova, true) + '?' + (giaLa.length ? '\n\nAttenzione: quel giorno ha già un rapportino, li troverai insieme.' : ''))) { t.value = bozza.data; return; }
+      ridisegna(); return;
+    }
     if (t.closest('#rap') && (t.dataset.campo === 'cantiere_id' || t.name === 'data')) ridisegna();
+  });
+  /* Costi: la ricerca filtra mentre scrivi, senza perdere il punto in cui stai scrivendo */
+  main.addEventListener('input', function (e) {
+    if (e.target.id !== 'costi-q') return;
+    cercaCosti = e.target.value; var pos = e.target.selectionStart;
+    vistaCosti(); var q = $('#costi-q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); }
   });
   main.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -1723,7 +1777,7 @@
   }
   function idSpese() {
     var rec = G.rapportini.filter(function (r) { return r.spese.some(function (s2) { return !s2.id; }); });
-    return rec.length ? salva(rec.map(function (r) { return JSON.parse(JSON.stringify(r)); })) : null;
+    return rec.length ? salva(rec.map(function (r) { return JSON.parse(JSON.stringify(r)); })).catch(function () { return null; }) : null;
   }
   carica().then(squadraIniziale).then(idSpese).then(ivaIniziale).then(function () { return Promise.all([guscio, prezziPreventivi()]); }).then(render).then(fineCaricamento)
     .catch(function (e) { fineCaricamento(); main.innerHTML = ''; errore(e.message); });

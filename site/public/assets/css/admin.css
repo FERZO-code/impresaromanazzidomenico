@@ -1084,3 +1084,20 @@ div.g-body { isolation: isolate; min-height: 100svh; }
   .voci .azioni .mv, .voci .azioni .del { flex: 1; height: 44px; }
 }
 .g-nums .is-acc { background: rgb(11 122 94 / 12%) !important; color: #0b6b57; }
+
+/* rapportino: navigazione tra i giorni */
+.g-giorno-nav { display: flex; gap: 6px; }
+.g-giorno-nav .btn { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; font-size: 1.3rem; border-radius: 14px; }
+.g-giorno-nav [aria-disabled="true"] { opacity: .35; pointer-events: none; }
+.g-days-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 14px; padding: 2px; }
+.g-day { flex: 0 0 auto; display: grid; justify-items: center; gap: 1px; min-width: 46px; padding: 7px 4px; border-radius: 14px; text-decoration: none; color: inherit;
+  background: var(--gl-card, #fff); border: 1px solid var(--gl-rim, rgb(0 0 0 / 8%)); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.g-day small { font-size: .66rem; font-weight: 700; text-transform: capitalize; opacity: .7; }
+.g-day b { font-size: 1.05rem; line-height: 1.1; }
+.g-day i { font-style: normal; font-size: .72rem; font-weight: 900; min-height: 1em; color: #0b6b57; }
+.g-day.is-manca { border-style: dashed; opacity: .8; }
+.g-day.is-manca i::after { content: "•"; color: #c25000; }
+.g-day.is-sel { background: #143039; color: #fff; border-color: #143039; opacity: 1; }
+.g-day.is-sel i { color: #7fe0c2; }
+.g-nota-ok { margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: rgb(11 107 87 / 12%); color: #0b5a49; font-weight: 600; font-size: .9rem; }
+.g-filtri .g-cerca { grid-column: 1 / -1; }
