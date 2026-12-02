@@ -504,3 +504,4 @@
 .gd-soldi-list em[data-stato="conto"] { background: var(--gd-soldi-bg); color: var(--gd-soldi); }
 .gd-soldi-list em[data-stato="doppio"] { background: #c4271b; color: #fff; }
 @media (max-width: 480px) { .gd-soldi-list button { grid-template-columns: auto minmax(0, 1fr); } .gd-soldi-list em { grid-column: 2; justify-self: start; } }
+.gd-streams .is-acc strong { color: var(--gd-soldi); }

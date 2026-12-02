@@ -94,6 +94,14 @@
       r.lavori.forEach(function (l) { var n = consDi(l).length; if (n) R.consuntivati++; else R.daConsuntivare++; if (n > 1) R.doppi++; });
     });
     G.consuntivi.forEach(function (c) { if (filtro(c)) R.consuntivato += totConsuntivo(c); });
+    /* acconti: finché non sono in un consuntivo contano come entrata (e nel margine);
+       inseriti in un consuntivo diventano parte del consuntivato e da qui spariscono */
+    R.acconti = 0; R.accontiN = 0;
+    G.cantieri.forEach(function (c) { (c.acconti || []).forEach(function (a) {
+      if (consAcconto(a.id).length || !filtro({ data: a.data, cantiere_id: c.id })) return;
+      R.acconti += a.importo; R.accontiN++;
+    }); });
+    R.entrate = R.consuntivato + R.acconti;
     /* costi registrati nella sezione Costi: con cantiere entrano nel cantiere, senza sono costi generali */
     R.generali = 0;
     G.costi.forEach(function (c) {
@@ -283,7 +291,7 @@
     var p = intervallo(k), R = riepilogo(function (r) { return nelPeriodo(r.data, p); });
     var prezzo = listino(), pp = periodoPrima(p);
     var perMese = !p.da || (new Date(p.a) - new Date(p.da)) / 864e5 > 62, b = {};
-    var bucket = function (d) { var key = perMese ? d.slice(0, 7) : d; return b[key] || (b[key] = { m: 0, s: 0, c: 0 }); };
+    var bucket = function (d) { var key = perMese ? d.slice(0, 7) : d; return b[key] || (b[key] = { m: 0, s: 0, c: 0, a: 0 }); };
     G.rapportini.forEach(function (r) {
       if (!nelPeriodo(r.data, p)) return;
       var x = bucket(r.data);
@@ -292,16 +300,17 @@
     });
     G.consuntivi.forEach(function (c) { if (nelPeriodo(c.data, p)) bucket(c.data).c += totConsuntivo(c); });
     G.costi.forEach(function (c) { if (nelPeriodo(c.data, p)) bucket(c.data).s += c.importo; });
+    G.cantieri.forEach(function (c) { (c.acconti || []).forEach(function (a) { if (nelPeriodo(a.data, p) && !consAcconto(a.id).length) bucket(a.data).a += a.importo; }); });
     var keys = Object.keys(b).sort();
     var lab = function (key) { return perMese ? new Date(key + '-15').toLocaleDateString('it-IT', { month: 'short', year: '2-digit' }) : new Date(key + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); };
     var chiusi = G.cantieri.filter(function (c) { return c.stato === 'chiuso'; });
-    var mC = chiusi.reduce(function (a, c) { var x = perCantiere(c.id); return a + x.consuntivato - x.costo; }, 0);
+    var mC = chiusi.reduce(function (a, c) { var x = perCantiere(c.id); return a + x.entrate - x.costo; }, 0);
     var tutti = riepilogo(function () { return true; });
     var prod = {};
     G.rapportini.forEach(function (r) { if (!nelPeriodo(r.data, p)) return; r.lavori.forEach(function (l) {
       var kk = chiaveLav(l), x = prod[kk] || (prod[kk] = { label: l.descrizione, unita: umLabel(l.unita), quantita: 0, giornate: 0 }); x.quantita += l.quantita || 0; x.giornate++; }); });
     return {
-      kpi: { costo: R.costo, manodopera: R.manodopera, spese: R.spese, ore: R.ore, oreSenzaCosto: R.oreSenzaCosto, consuntivato: R.consuntivato,
+      kpi: { costo: R.costo, manodopera: R.manodopera, spese: R.spese, ore: R.ore, oreSenzaCosto: R.oreSenzaCosto, consuntivato: R.consuntivato, acconti: R.acconti, accontiN: R.accontiN,
         giorni: Object.keys(R.giorni).length, rapportini: R.rapportini, attivi: G.cantieri.filter(function (c) { return c.stato === 'attivo'; }).length,
         cantieriTotali: G.cantieri.length, daConsuntivare: tutti.daConsuntivare, mancanti: giorniMancanti(), chiusi: chiusi.length,
         daFatturare: valoreDaConsuntivare(prezzo),
@@ -325,7 +334,9 @@
         return {
           incassato: somma(nel), nelConti: somma(nel.filter(function (x) { return x.ks.length; })), daInserire: somma(liberi), nDaInserire: liberi.length,
           totConti: r2(totConti), daIncassare: r2(Math.max(0, totConti - scalati)),
-          ultimi: tutti.sort(function (x, y) { return y.a.data.localeCompare(x.a.data); }).slice(0, 8).map(function (x) {
+          passati: nel.filter(function (x) { return x.ks.length; }).length,
+          /* nella sezione Acconti restano solo quelli non ancora in un consuntivo */
+          ultimi: tutti.filter(function (x) { return !x.ks.length; }).sort(function (x, y) { return y.a.data.localeCompare(x.a.data); }).slice(0, 8).map(function (x) {
             return { id: x.a.id, cid: x.c.id, cantiere: x.c.nome, data: x.a.data, importo: x.a.importo, metodo: metodoLabel(x.a.metodo), conto: x.ks.length ? (x.ks[0].titolo || 'Consuntivo') : null, doppio: x.ks.length > 1 };
           }),
         };
@@ -337,17 +348,17 @@
       })() },
       rendimento: { ora: rendimento(p, prezzo), prima: (function () { var x = pp && rendimento(pp, prezzo); return x && x.ore > 0 ? x : null; })(), /* confronto solo se il periodo prima ha dati */
         avanzamenti: avanzamenti(prezzo) },
-      serie: { labels: keys.map(lab), manodopera: keys.map(function (x) { return b[x].m; }), spese: keys.map(function (x) { return b[x].s; }), consuntivato: keys.map(function (x) { return b[x].c; }) },
+      serie: { labels: keys.map(lab), manodopera: keys.map(function (x) { return b[x].m; }), spese: keys.map(function (x) { return b[x].s; }), consuntivato: keys.map(function (x) { return b[x].c; }), acconti: keys.map(function (x) { return b[x].a; }) },
       perCategoria: Object.keys(R.perCat).map(function (x) { return { label: speseLabel(x), value: R.perCat[x] }; }),
       perOperaio: Object.keys(R.perOperaio).map(function (x) { var o = operaio(x); return { label: o ? o.nome : 'Operaio eliminato', value: R.perOperaio[x] }; }),
       perCantiere: G.cantieri.map(function (c) { var x = riepilogo(function (r) { return r.cantiere_id === c.id && nelPeriodo(r.data, p); });
-        return { id: c.id, label: c.nome, manodopera: x.manodopera, spese: x.spese, consuntivato: x.consuntivato }; })
+        return { id: c.id, label: c.nome, manodopera: x.manodopera, spese: x.spese, consuntivato: x.consuntivato, acconti: x.acconti }; })
         .filter(function (x) { return x.manodopera + x.spese > 0; }).sort(function (a, c) { return (c.manodopera + c.spese) - (a.manodopera + a.spese); }),
       produzione: Object.keys(prod).map(function (x) { return prod[x]; }).sort(function (a, c) { return c.giornate - a.giornate; }),
       ultimi: G.rapportini.slice().sort(function (a, c) { return c.data.localeCompare(a.data); }).slice(0, 40).map(function (r) {
         return { id: r.id, data: r.data, cantiere: nomeCantiere(r.cantiere_id), ore: r.ore.reduce(function (s2, o) { return s2 + o.ore; }, 0), lavori: r.lavori.length, spese: r.spese.reduce(function (s2, x) { return s2 + x.importo; }, 0) }; }),
       cantieri: G.cantieri.map(function (c) { var x = perCantiere(c.id);
-        return { id: c.id, nome: c.nome, stato: c.stato, cliente: c.cliente_nome || '', costo: x.costo, consuntivato: x.consuntivato, daConsuntivare: x.daConsuntivare, contratto: c.importo_contratto }; }),
+        return { id: c.id, nome: c.nome, stato: c.stato, cliente: c.cliente_nome || '', costo: x.costo, consuntivato: x.consuntivato, acconti: x.acconti, daConsuntivare: x.daConsuntivare, contratto: c.importo_contratto }; }),
     };
   }
   function vistaDashboardReact() {
@@ -398,7 +409,7 @@
     var tutti = riepilogo(function () { return true; });
     var attivi = G.cantieri.filter(function (c) { return c.stato === 'attivo'; });
     var chiusi = G.cantieri.filter(function (c) { return c.stato === 'chiuso'; });
-    var mC = chiusi.reduce(function (a, c) { var x = perCantiere(c.id); a.ricavo += x.consuntivato; a.costo += x.costo; a.ore += x.ore; a.senza += x.oreSenzaCosto; return a; }, { ricavo: 0, costo: 0, ore: 0, senza: 0 });
+    var mC = chiusi.reduce(function (a, c) { var x = perCantiere(c.id); a.ricavo += x.entrate; a.costo += x.costo; a.ore += x.ore; a.senza += x.oreSenzaCosto; return a; }, { ricavo: 0, costo: 0, ore: 0, senza: 0 });
     var mancanti = giorniMancanti();
     var oggiFatto = G.rapportini.some(function (r) { return r.data === oggi(); });
 
@@ -421,9 +432,9 @@
     h += '</div>';
 
     /* ---- costi a confronto con il consuntivato ---- */
-    var diff = R.consuntivato - R.costo, giorni = Object.keys(R.giorni).length;
+    var diff = R.entrate - R.costo, giorni = Object.keys(R.giorni).length;
     h += '<h2 class="g-h2">Costi e consuntivato</h2><div class="g-kpis">';
-    h += kpi(R.consuntivato || R.costo ? (diff >= 0 ? '+' : '−') + eur(Math.abs(diff)) : '—', 'Margine', 'Consuntivato meno costi del periodo. Positiva: i lavori contabilizzati coprono le spese. È indicativa finché il cantiere non è chiuso.',
+    h += kpi(R.consuntivato || R.costo ? (diff >= 0 ? '+' : '−') + eur(Math.abs(diff)) : '—', 'Margine', 'Consuntivato + acconti non ancora consuntivati, meno i costi del periodo. È indicativo finché il cantiere non è chiuso.',
       '', R.consuntivato || R.costo ? (diff >= 0 ? 'ok' : 'warn') : '');
     h += kpi(R.costo ? pct(R.consuntivato / R.costo) : '—', 'Copertura dei costi', 'Quanta parte dei costi è già coperta dal consuntivato: 100% vuol dire pari, sopra 100% si guadagna.',
       R.costo ? '<span class="g-prog"><i style="width:' + Math.min(100, R.consuntivato / R.costo * 100) + '%"></i></span>' : '');
@@ -535,7 +546,7 @@
       return '<a role="tab" href="#cantiere/' + esc(id) + '/' + s[0] + '" aria-selected="' + (s[0] === sezione) + '">' + esc(s[1]) + '</a>'; }).join('') + '</div>';
 
     if (sezione === 'riepilogo') {
-      var margine = x.consuntivato - x.costo, avanz = c.importo_contratto ? x.consuntivato / c.importo_contratto : null;
+      var margine = x.entrate - x.costo, avanz = c.importo_contratto ? x.consuntivato / c.importo_contratto : null;
       h += '<div class="g-kpis">';
       h += kpi(qty(x.ore) + ' h', 'Ore lavorate', 'Tutte le ore degli operai su questo cantiere.', esc(Object.keys(x.giorni).length + ' giorni di lavoro'));
       h += kpi(eur(x.manodopera), 'Manodopera', 'Ore × costo orario di ogni operaio.', x.oreSenzaCosto ? '<a href="#operai">' + esc(qty(x.oreSenzaCosto) + ' h senza costo orario →') + '</a>' : '', x.oreSenzaCosto ? 'warn' : '');
@@ -543,9 +554,9 @@
       h += kpi(eur(x.costo), 'Costo totale', 'Manodopera + spese fin qui.');
       h += kpi(eur(x.consuntivato), 'Consuntivato', 'Valore dei lavori già inseriti nei consuntivi di questo cantiere.');
       if (c.importo_contratto) h += kpi(pct(avanz), 'Avanzamento', 'Consuntivato rispetto all\'importo del contratto (' + eur(c.importo_contratto) + ').', '<span class="g-prog"><i style="width:' + Math.min(100, avanz * 100) + '%"></i></span>');
-      h += kpi(c.stato === 'chiuso' ? eur(margine) : '—', c.stato === 'chiuso' ? 'Margine confermato' : 'Margine', c.stato === 'chiuso' ? 'Consuntivo meno tutti i costi: guadagno definitivo del cantiere.' : 'Si conferma solo alla chiusura del cantiere, con il consuntivo finale.',
-        c.stato !== 'chiuso' && x.consuntivato ? esc('Ad oggi: ' + eur(margine) + ' (provvisorio)') : '', c.stato === 'chiuso' ? (margine < 0 ? 'bad' : 'ok') : '');
-      h += kpi(eur2(totAcc), 'Acconti ricevuti', 'Pagamenti già incassati dal cliente per questo cantiere.' + (c.importo_contratto ? ' Il ' + pct(totAcc / c.importo_contratto) + ' del contratto.' : ''),
+      h += kpi(c.stato === 'chiuso' ? eur(margine) : '—', c.stato === 'chiuso' ? 'Margine confermato' : 'Margine', c.stato === 'chiuso' ? 'Consuntivato + acconti meno tutti i costi: guadagno definitivo del cantiere.' : 'Consuntivato + acconti non ancora consuntivati, meno i costi. Si conferma alla chiusura del cantiere.',
+        c.stato !== 'chiuso' && x.entrate ? esc('Ad oggi: ' + eur(margine) + ' (provvisorio)') : '', c.stato === 'chiuso' ? (margine < 0 ? 'bad' : 'ok') : '');
+      h += kpi(eur2(x.acconti), 'Acconti', 'Incassati e non ancora in un consuntivo: contano nel margine. Quando li inserisci in un consuntivo passano nel consuntivato.' + (totAcc ? ' Incassato in tutto: ' + eur2(totAcc) + (c.importo_contratto ? ' (' + pct(totAcc / c.importo_contratto) + ' del contratto).' : '.') : ''),
         accLiberi.length ? '<a href="#cantiere/' + esc(id) + '/acconti">' + esc(accLiberi.length + (accLiberi.length === 1 ? ' da inserire in un conto →' : ' da inserire in un conto →')) + '</a>' : '<a href="#cantiere/' + esc(id) + '/acconti">Registra un acconto →</a>', accLiberi.length ? 'warn' : '');
       h += kpi(String(x.daConsuntivare), 'Da consuntivare', 'Righe di lavoro dei rapportini non ancora inserite in un consuntivo.', x.daConsuntivare ? '<a href="#lavori/' + esc(id) + '">Cumula e consuntiva →</a>' : '', x.daConsuntivare ? 'warn' : 'ok');
       h += '</div><div class="g-cols">';
