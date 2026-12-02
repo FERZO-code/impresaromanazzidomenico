@@ -22,7 +22,7 @@
     else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
     var n = parseFloat(t); return isFinite(n) ? n : null;
   };
-  /* IVA: gli importi di acconti, spese e costi si scrivono IVA inclusa (come su fattura o pagamento);
+  /* IVA: gli importi di acconti e costi si scrivono IVA inclusa (come su fattura o pagamento);
      nei conti del gestionale (margine, costi) conta l'imponibile. */
   var ALIQUOTE = [['', 'IVA non indicata'], ['0', 'Senza IVA'], ['4', 'IVA 4%'], ['10', 'IVA 10%'], ['22', 'IVA 22%']];
   var netto = function (x) { return x && x.iva ? Math.round(x.importo / (1 + x.iva / 100) * 100) / 100 : (x ? x.importo || 0 : 0); };
@@ -172,7 +172,7 @@
       '<ul class="g-legend">' + righe.map(function (r, i) {
         return '<li><i style="background:' + PAL[i % PAL.length] + '"></i><span>' + esc(r.l) + '</span><b>' + Math.round(r.v / tot * 100) + '%</b><small>' + esc(fmt(r.v)) + '</small></li>'; }).join('') + '</ul></div>';
   }
-  /* andamento: colonne impilate manodopera + spese per giorno (o per mese sull'anno) */
+  /* andamento: colonne impilate manodopera + costi per giorno (o per mese sull'anno) */
   function andamento(p) {
     var perMese = !p.da || (new Date(p.a) - new Date(p.da)) / 864e5 > 62, b = {};
     G.rapportini.forEach(function (r) {
@@ -186,8 +186,8 @@
     var max = Math.max.apply(null, keys.map(function (k) { return b[k].m + b[k].s; })) || 1;
     return '<div class="g-trend" style="--n:' + keys.length + '">' + keys.map(function (k) {
       var x = b[k], lab = perMese ? new Date(k + '-15').toLocaleDateString('it-IT', { month: 'short' }) : String(+k.slice(8));
-      return '<div class="g-col" title="' + esc((perMese ? lab : gg(k)) + ' · manodopera ' + eur(x.m) + ' · spese ' + eur(x.s)) + '"><span class="g-col-b"><i class="s" style="height:' + (x.s / max * 100) + '%"></i><i class="m" style="height:' + (x.m / max * 100) + '%"></i></span><small>' + esc(lab) + '</small></div>';
-    }).join('') + '</div><ul class="g-legend g-legend--row"><li><i style="background:#143039"></i><span>Manodopera</span></li><li><i style="background:#FF680B"></i><span>Spese</span></li></ul>';
+      return '<div class="g-col" title="' + esc((perMese ? lab : gg(k)) + ' · manodopera ' + eur(x.m) + ' · costi ' + eur(x.s)) + '"><span class="g-col-b"><i class="s" style="height:' + (x.s / max * 100) + '%"></i><i class="m" style="height:' + (x.m / max * 100) + '%"></i></span><small>' + esc(lab) + '</small></div>';
+    }).join('') + '</div><ul class="g-legend g-legend--row"><li><i style="background:#143039"></i><span>Manodopera</span></li><li><i style="background:#FF680B"></i><span>Costi</span></li></ul>';
   }
 
 
@@ -241,7 +241,7 @@
     return { da: iso(da2), a: iso(a2) };
   }
   /* Indicatori di rendimento di un periodo: valore prodotto (quantità × prezzo, anche se non ancora consuntivato)
-     confrontato con i costi diretti (manodopera + spese dei cantieri), più produttività, saturazione e qualità dei dati. */
+     confrontato con i costi diretti (manodopera + costi dei cantieri), più produttività, saturazione e qualità dei dati. */
   function rendimento(p, prezzo) {
     var R = riepilogo(function (r) { return nelPeriodo(r.data, p); });
     var x = { valore: 0, lavori: 0, prezzati: 0, mq: 0 };
@@ -350,7 +350,7 @@
         };
       })(),
       /* IVA del periodo: a debito sulle vendite (conti dei consuntivi + acconti non ancora consuntivati),
-         a credito sugli acquisti (costi e spese con aliquota). Saldo positivo = da versare. */
+         a credito sugli acquisti (costi con aliquota). Saldo positivo = da versare. */
       iva: (function () {
         var x = { debitoConti: 0, debitoAcconti: 0, creditoCosti: 0, creditoSpese: 0, senzaAliquota: 0 };
         var ivaDi = function (o) { return o && o.iva ? o.importo - netto(o) : 0; };
@@ -440,7 +440,7 @@
 
     var ora = new Date().getHours(), saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera';
     var h = '<section class="g-hero"><div class="g-hero-top"><div><p class="g-hero-k">' + esc(saluto) + ' · ' + esc(gg(oggi(), true)) + '</p><h1>Dashboard</h1></div>' +
-      '<a class="g-hero-cta' + (oggiFatto ? ' is-ok' : '') + '" href="#rapportino"><i aria-hidden="true">' + (oggiFatto ? '✓' : '+') + '</i><span><b>' + (oggiFatto ? 'Rapportino inserito' : 'Rapportino di oggi') + '</b><small>' + (oggiFatto ? 'Aggiungine un altro' : 'Ore, lavori e spese') + '</small></span></a></div>' +
+      '<a class="g-hero-cta' + (oggiFatto ? ' is-ok' : '') + '" href="#rapportino"><i aria-hidden="true">' + (oggiFatto ? '✓' : '+') + '</i><span><b>' + (oggiFatto ? 'Rapportino inserito' : 'Rapportino di oggi') + '</b><small>' + (oggiFatto ? 'Aggiungine un altro' : 'Ore, lavori e costi') + '</small></span></a></div>' +
       '<div class="g-hero-nums"><div><small>Costo del periodo</small><b>' + esc(eur(R.costo)) + '</b></div><div><small>Ore lavorate</small><b>' + esc(qty(R.ore)) + ' h</b></div><div><small>Consuntivato</small><b>' + esc(eur(R.consuntivato)) + '</b></div><div><small>Margine</small><b class="' + (R.consuntivato - R.costo >= 0 ? 'is-pos' : 'is-neg') + '">' + (R.consuntivato - R.costo >= 0 ? '+' : '−') + esc(eur(Math.abs(R.consuntivato - R.costo))) + '</b></div></div></section>';
     h += '<div class="g-seg g-seg--pill" role="group" aria-label="Periodo">' + PERIODI.map(function (x) { return '<button type="button" data-periodo="' + x[0] + '" aria-pressed="' + (x[0] === periodo) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
 
@@ -449,9 +449,9 @@
     h += kpi(qty(R.ore) + ' h', 'Ore lavorate', 'Somma delle ore di tutti gli operai, presa dai rapportini del periodo.', R.giorni ? esc(Object.keys(R.giorni).length + ' giorni con rapportino') : '');
     h += kpi(eur(R.manodopera), 'Costo manodopera', 'Ore × costo orario di ogni operaio. Le ore di chi non ha ancora un costo orario non sono contate.',
       R.oreSenzaCosto ? '<a href="#operai">' + esc(qty(R.oreSenzaCosto) + ' h senza costo orario →') + '</a>' : '', R.oreSenzaCosto ? 'warn' : '');
-    h += kpi(eur(R.spese), 'Spese', 'Materiale, trasporti, noli e altre spese segnate nei rapportini.');
+    h += kpi(eur(R.spese), 'Costi', 'Materiale, trasporti, noli e altri costi segnati nei rapportini.');
     h += kpi(eur(R.costo), 'Costo totale', 'Manodopera + spese: quanto è costato lavorare nel periodo.');
-    h += kpi(R.costo ? pct(R.manodopera / R.costo) : '—', 'Incidenza manodopera', 'Quota del costo totale dovuta alle ore degli operai; il resto sono spese.');
+    h += kpi(R.costo ? pct(R.manodopera / R.costo) : '—', 'Incidenza manodopera', 'Quota del costo totale dovuta alle ore degli operai; il resto sono costi.');
     h += kpi(eur(R.consuntivato), 'Consuntivato', 'Valore dei lavori inseriti nei consuntivi con data nel periodo: quanto si può fatturare.');
     h += kpi(R.ore && R.consuntivato ? eur(R.consuntivato / R.ore) : '—', 'Consuntivato per ora', "Consuntivato diviso le ore lavorate: quanto rende in media un'ora di lavoro.");
     h += '</div>';
@@ -496,7 +496,7 @@
     h += '<h2 class="g-h2">Da tenere d\'occhio</h2><div class="g-kpis">';
     h += kpi(String(tutti.daConsuntivare), 'Lavori da consuntivare', 'Lavori scritti nei rapportini e non ancora inseriti in un consuntivo: lavoro fatto ma non ancora contabilizzato.',
       tutti.daConsuntivare ? '<a href="#lavori">Vai ai lavori →</a>' : '', tutti.daConsuntivare ? 'warn' : 'ok');
-    h += kpi(String(mancanti.length), 'Giorni senza rapportino', 'Giorni feriali delle ultime due settimane senza nessun rapportino: ore o spese forse dimenticate.',
+    h += kpi(String(mancanti.length), 'Giorni senza rapportino', 'Giorni feriali delle ultime due settimane senza nessun rapportino: ore o costi forse dimenticati.',
       mancanti.length ? esc(mancanti.slice(0, 4).map(function (d) { return gg(d); }).join(', ') + (mancanti.length > 4 ? '…' : '')) : '', mancanti.length ? 'warn' : 'ok');
     h += kpi(chiusi.length ? eur(mC.ricavo - mC.costo) : '—', 'Margine confermato', "Guadagno reale dei cantieri chiusi: consuntivo meno tutti i costi. È l'unico margine definitivo.",
       chiusi.length ? esc(chiusi.length + (chiusi.length === 1 ? ' cantiere chiuso' : ' cantieri chiusi') + (mC.ricavo ? ' · ' + pct((mC.ricavo - mC.costo) / mC.ricavo) + ' del consuntivo' : '')) + (mC.senza ? '<br>' + esc('Attenzione: ' + qty(mC.senza) + ' h senza costo orario') : '') : '',
@@ -512,11 +512,11 @@
     var perOp = Object.keys(R.perOperaio).map(function (k) { var o = operaio(k); return { l: o ? o.nome : 'Operaio eliminato', v: R.perOperaio[k] }; }).sort(function (a, b) { return b.v - a.v; });
     var perCant = G.cantieri.map(function (c) { var x = riepilogo(function (r) { return r.cantiere_id === c.id && nelPeriodo(r.data, p); }); return { l: c.nome, v: x.costo }; }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; });
     h += '<div class="g-charts">';
-    h += '<section class="g-box g-chart g-chart--wide"><div class="g-chart-h"><h2 class="g-h3">Andamento dei costi</h2><p class="g-kpi-m">Quanto si spende giorno per giorno (mese per mese sui periodi lunghi): colonna scura la manodopera, arancione le spese.</p></div>' + andamento(p) + '</section>';
-    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Composizione dei costi</h2><p class="g-kpi-m">Quanto pesano manodopera e spese sul costo totale del periodo.</p></div>' + torta([{ l: 'Manodopera', v: R.manodopera }].concat(perCat), eur, 'costo totale') + '</section>';
-    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Costi per cantiere</h2><p class="g-kpi-m">Dove vanno i soldi: manodopera + spese di ogni cantiere.</p></div>' + torta(perCant, eur, 'su ' + perCant.length + (perCant.length === 1 ? ' cantiere' : ' cantieri')) + '</section>';
+    h += '<section class="g-box g-chart g-chart--wide"><div class="g-chart-h"><h2 class="g-h3">Andamento dei costi</h2><p class="g-kpi-m">Quanto si spende giorno per giorno (mese per mese sui periodi lunghi): colonna scura la manodopera, arancione i costi.</p></div>' + andamento(p) + '</section>';
+    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Composizione dei costi</h2><p class="g-kpi-m">Quanto pesano manodopera e costi sul costo totale del periodo.</p></div>' + torta([{ l: 'Manodopera', v: R.manodopera }].concat(perCat), eur, 'costo totale') + '</section>';
+    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Costi per cantiere</h2><p class="g-kpi-m">Dove vanno i soldi: manodopera + costi di ogni cantiere.</p></div>' + torta(perCant, eur, 'su ' + perCant.length + (perCant.length === 1 ? ' cantiere' : ' cantieri')) + '</section>';
     h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Ore per operaio</h2><p class="g-kpi-m">Come si dividono le ore lavorate nel periodo.</p></div>' + torta(perOp, function (v) { return qty(v) + ' h'; }, 'ore totali') + '</section>';
-    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Spese per categoria</h2><p class="g-kpi-m">Materiale, trasporti, noli e il resto.</p></div>' + torta(perCat, eur, 'spese') + '</section>';
+    h += '<section class="g-box g-chart"><div class="g-chart-h"><h2 class="g-h3">Costi per categoria</h2><p class="g-kpi-m">Materiale, trasporti, noli e il resto.</p></div>' + torta(perCat, eur, 'costi') + '</section>';
     h += '</div>';
 
     /* ultimi rapportini */
@@ -541,7 +541,7 @@
     var ore = r.ore.reduce(function (s, o) { return s + o.ore; }, 0), sp = r.spese.reduce(function (s, x) { return s + x.importo; }, 0);
     return '<li><a class="g-item g-item--r" href="#rapportino/' + esc(r.id) + '"><span class="g-date"><b>' + esc(new Date(r.data + 'T12:00:00').getDate()) + '</b><small>' +
       esc(new Date(r.data + 'T12:00:00').toLocaleDateString('it-IT', { month: 'short' })) + '</small></span><span><b>' + esc(nomeCantiere(r.cantiere_id)) + '</b>' +
-      '<span class="g-item-s">' + esc(qty(ore) + ' h · ' + r.ore.length + (r.ore.length === 1 ? ' operaio' : ' operai') + ' · ' + r.lavori.length + (r.lavori.length === 1 ? ' lavoro' : ' lavori') + (sp ? ' · ' + eur(sp) + ' spese' : '')) + '</span></span></a></li>';
+      '<span class="g-item-s">' + esc(qty(ore) + ' h · ' + r.ore.length + (r.ore.length === 1 ? ' operaio' : ' operai') + ' · ' + r.lavori.length + (r.lavori.length === 1 ? ' lavoro' : ' lavori') + (sp ? ' · ' + eur(sp) + ' costi' : '')) + '</span></span></a></li>';
   }
 
   /* ================= CANTIERI ================= */
@@ -577,8 +577,8 @@
       h += '<div class="g-kpis">';
       h += kpi(qty(x.ore) + ' h', 'Ore lavorate', 'Tutte le ore degli operai su questo cantiere.', esc(Object.keys(x.giorni).length + ' giorni di lavoro'));
       h += kpi(eur(x.manodopera), 'Manodopera', 'Ore × costo orario di ogni operaio.', x.oreSenzaCosto ? '<a href="#operai">' + esc(qty(x.oreSenzaCosto) + ' h senza costo orario →') + '</a>' : '', x.oreSenzaCosto ? 'warn' : '');
-      h += kpi(eur(x.spese), 'Spese', 'Materiale, trasporti, noli e altre spese del cantiere.');
-      h += kpi(eur(x.costo), 'Costo totale', 'Manodopera + spese fin qui.');
+      h += kpi(eur(x.spese), 'Costi', 'Materiale, trasporti, noli e altri costi del cantiere.');
+      h += kpi(eur(x.costo), 'Costo totale', 'Manodopera + costi fin qui.');
       h += kpi(eur(x.consuntivato), 'Consuntivato', 'Valore dei lavori già inseriti nei consuntivi di questo cantiere.');
       if (c.importo_contratto) h += kpi(pct(avanz), 'Avanzamento', 'Consuntivato rispetto all\'importo del contratto (' + eur(c.importo_contratto) + ').', '<span class="g-prog"><i style="width:' + Math.min(100, avanz * 100) + '%"></i></span>');
       h += kpi(c.stato === 'chiuso' ? eur(margine) : '—', c.stato === 'chiuso' ? 'Margine confermato' : 'Margine', c.stato === 'chiuso' ? 'Consuntivato + acconti meno tutti i costi: guadagno definitivo del cantiere.' : 'Consuntivato + acconti non ancora consuntivati, meno i costi. Si conferma alla chiusura del cantiere.',
@@ -587,7 +587,7 @@
         accLiberi.length ? '<a href="#cantiere/' + esc(id) + '/acconti">' + esc(accLiberi.length + (accLiberi.length === 1 ? ' da inserire in un conto →' : ' da inserire in un conto →')) + '</a>' : '<a href="#cantiere/' + esc(id) + '/acconti">Registra un acconto →</a>', accLiberi.length ? 'warn' : '');
       h += kpi(String(x.daConsuntivare), 'Da consuntivare', 'Righe di lavoro dei rapportini non ancora inserite in un consuntivo.', x.daConsuntivare ? '<a href="#lavori/' + esc(id) + '">Cumula e consuntiva →</a>' : '', x.daConsuntivare ? 'warn' : 'ok');
       h += '</div><div class="g-cols">';
-      h += '<section class="g-box"><h2 class="g-h3">Spese per categoria</h2>' + barre(Object.keys(x.perCat).map(function (k) { return { l: speseLabel(k), v: x.perCat[k] }; }).sort(function (a, b) { return b.v - a.v; }), eur) + '</section>';
+      h += '<section class="g-box"><h2 class="g-h3">Costi per categoria</h2>' + barre(Object.keys(x.perCat).map(function (k) { return { l: speseLabel(k), v: x.perCat[k] }; }).sort(function (a, b) { return b.v - a.v; }), eur) + '</section>';
       h += '<section class="g-box"><h2 class="g-h3">Ore per operaio</h2>' + barre(Object.keys(x.perOperaio).map(function (k) { var o = operaio(k); return { l: o ? o.nome : 'Operaio eliminato', v: x.perOperaio[k] }; }).sort(function (a, b) { return b.v - a.v; }), function (v) { return qty(v) + ' h'; }) + '</section>';
       var squadra = G.operai.filter(function (o) { return o.cantiere_id === id && o.attivo; });
       h += '<section class="g-box"><h2 class="g-h3">Squadra assegnata</h2>' + (squadra.length ? '<ul class="g-chips-ro">' + squadra.map(function (o) { return '<li>' + esc(o.nome) + '</li>'; }).join('') + '</ul>' : '<p class="muted">Nessun operaio assegnato. Assegnali dalla sezione <a href="#operai">Operai</a>.</p>') + '</section>';
@@ -595,10 +595,10 @@
       var cc = tuttiCosti().filter(function (k) { return k.cantiere_id === id; }).sort(function (a, b) { return b.data.localeCompare(a.data); });
       h += '<div class="g-sec" style="margin-top:20px"><h2 class="g-h2" style="margin:0">Costi del cantiere</h2><button class="btn g-add" type="button" data-act="nuovo-costo" data-c="' + esc(id) + '">+ Costo</button></div>';
       h += cc.length ? '<ul class="g-list g-costi">' + cc.slice(0, 8).map(rigaCosto).join('') + '</ul>' + (cc.length > 8 ? '<a class="g-link" href="#costi">Tutti i ' + cc.length + ' costi →</a>' : '')
-        : '<p class="muted g-sub">Nessun costo extra: fatture e spese registrate nella sezione Costi compariranno qui.</p>';
+        : '<p class="muted g-sub">Nessun costo extra: fatture e costi registrati nella sezione Costi compariranno qui.</p>';
       if (c.note) h += '<section class="g-box"><h2 class="g-h3">Note</h2><p class="g-pre">' + esc(c.note) + '</p></section>';
     } else if (sezione === 'rapportini') {
-      h += rap.length ? '<ul class="g-list">' + rap.map(rigaRapportino).join('') + '</ul>' : vuoto('Nessun rapportino', 'Il primo rapportino registra ore, lavori e spese della giornata.', '<a class="btn btn--flare" href="#rapportino?c=' + esc(id) + '">+ Rapportino</a>');
+      h += rap.length ? '<ul class="g-list">' + rap.map(rigaRapportino).join('') + '</ul>' : vuoto('Nessun rapportino', 'Il primo rapportino registra ore, lavori e costi della giornata.', '<a class="btn btn--flare" href="#rapportino?c=' + esc(id) + '">+ Rapportino</a>');
     } else if (sezione === 'acconti') {
       h += '<div class="g-actions-m"><button class="btn btn--flare" type="button" data-act="nuovo-acconto" data-id="' + esc(id) + '">+ Acconto</button></div>';
       if (acc.length) h += '<div class="g-lav-sum"><span class="is-ok"><b>' + esc(eur2(totAcc)) + '</b> ricevuti' + (c.importo_contratto ? ' · ' + esc(pct(totAcc / c.importo_contratto)) + ' del contratto' : '') + '</span>' +
@@ -686,7 +686,7 @@
   /* ================= RAPPORTINO =================
      Un rapportino è la giornata: può contenere più cantieri (blocchi), perché
      gli operai possono essere in posti diversi. Si salva un record per cantiere. */
-  var bozza = null; // { data, meteo, blocchi: [{id?, cantiere_id, ore, lavori, spese, note}], rimossi: [id] }
+  var bozza = null; // { data, meteo, blocchi: [{id?, cantiere_id, ore, lavori, costi, note}], rimossi: [id] }
   var ultimoCantiere = function () { try { return localStorage.getItem('rd-g-ultimo-cantiere') || ''; } catch (e) { return ''; } };
   function nuovoBlocco(cid, esclusi) {
     var c = cid && cantiere(cid) ? cid : '';
@@ -765,15 +765,15 @@
         }).join('') + '</ul><datalist id="g-sugg-' + bi + '">' + Object.keys(suggeriti).map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
         '<button type="button" class="btn g-add" data-act="add-lavoro"' + pre + '>+ Lavoro</button>' + (pv && pv.preventivo_id ? '<button type="button" class="g-link" data-act="voci-preventivo"' + pre + '>Scegli dalle voci del preventivo</button>' : '') + '</section>';
 
-      /* spese */
+      /* costi */
       var totS = b.spese.reduce(function (s, x) { return s + (x.importo || 0); }, 0);
-      h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Spese</h2><b class="g-tot">' + eur(totS) + '</b></div><ul class="g-righe" data-spese="' + bi + '">' +
+      h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Costi</h2><b class="g-tot">' + eur(totS) + '</b></div><ul class="g-righe" data-spese="' + bi + '">' +
         b.spese.map(function (s, i) {
           return '<li data-i="' + i + '"><span class="g-qu"><select data-s="categoria" aria-label="Categoria">' + opzioni(SPESE, s.categoria) + '</select>' +
             '<input inputmode="decimal" data-s="importo" value="' + esc(s.importo == null ? '' : decimale(s.importo)) + '" placeholder="€" aria-label="Importo € IVA inclusa">' +
             '<select data-s="iva" class="g-iva" aria-label="IVA">' + opzioni([['', 'IVA ?'], ['0', 'no IVA'], ['4', '4%'], ['10', '10%'], ['22', '22%']], s.iva == null ? '' : String(s.iva)) + '</select>' +
-            '<button type="button" class="del" data-del-s="' + i + '"' + pre + ' aria-label="Rimuovi spesa">×</button></span>' +
-            '<input class="g-desc" data-s="descrizione" value="' + esc(s.descrizione) + '" placeholder="Descrizione (es. 20 sacchi colla, fornitore)" aria-label="Descrizione spesa"></li>';
+            '<button type="button" class="del" data-del-s="' + i + '"' + pre + ' aria-label="Rimuovi costo">×</button></span>' +
+            '<input class="g-desc" data-s="descrizione" value="' + esc(s.descrizione) + '" placeholder="Descrizione (es. 20 sacchi colla, fornitore)" aria-label="Descrizione del costo"></li>';
         }).join('') + '</ul><div class="g-quick">' + SPESE.slice(0, 4).map(function (s) { return '<button type="button" class="btn g-add" data-add-spesa="' + s[0] + '"' + pre + '>+ ' + esc(s[1].split(' ')[0]) + '</button>'; }).join('') + '<button type="button" class="btn g-add" data-add-spesa="altro"' + pre + '>+ Altro</button></div></section>';
 
       h += '<section class="g-box">' + campo('Note su questo cantiere', '<textarea data-campo="note"' + pre + ' placeholder="Imprevisti, materiale da ordinare, accordi con il cliente…">' + esc(b.note) + '</textarea>') + '</section></div>';
@@ -820,7 +820,7 @@
       visti[blocchi[i].cantiere_id] = 1;
     }
     blocchi = blocchi.filter(function (b) { if (!b.ore.length && !b.lavori.length && !b.spese.length && !b.note.trim()) { if (b.id) R.rimossi.push(b.id); return false; } return true; });
-    if (!blocchi.length) return Promise.reject(new Error('Il rapportino è vuoto: aggiungi ore, lavori o spese.'));
+    if (!blocchi.length) return Promise.reject(new Error('Il rapportino è vuoto: aggiungi ore, lavori o costi.'));
     var troppe = {}; blocchi.forEach(function (b) { b.ore.forEach(function (o) { troppe[o.operaio_id] = (troppe[o.operaio_id] || 0) + o.ore; }); });
     var oltre = Object.keys(troppe).filter(function (k) { return troppe[k] > 24; });
     if (oltre.length) return Promise.reject(new Error((operaio(oltre[0]) || {}).nome + ' ha più di 24 ore in questa giornata.'));
@@ -1171,7 +1171,7 @@
     h += '<section class="g-box"><div class="g-sec"><h2 class="g-h3">Costi da riaddebitare</h2><a class="g-link" href="#costi">Costi</a></div>';
     if (costiC.length) {
       var totCo = costiC.filter(function (x) { return sceltiC.indexOf(x.id) > -1; }).reduce(function (n, x) { return n + importoRiaddebito(x, k.ricarico); }, 0);
-      h += '<p class="muted" style="margin:0 0 8px">Spunta i costi del cantiere da far pagare al cliente (materiali, noli, spese dei rapportini…): entrano nel conto come voci "a corpo", all\'imponibile più l\'eventuale ricarico.</p>' +
+      h += '<p class="muted" style="margin:0 0 8px">Spunta i costi del cantiere da far pagare al cliente (materiali, noli, costi dei rapportini…): entrano nel conto come voci "a corpo", all\'imponibile più l\'eventuale ricarico.</p>' +
         '<label class="field g-ricarico"><span>Ricarico sui costi %</span><input name="ricarico" inputmode="decimal" value="' + esc(k.ricarico ? decimale(k.ricarico) : '') + '" placeholder="0"></label>' +
         '<ul class="g-days g-acc">' + costiC.map(function (x) {
           var altri = consCosto(x.id).filter(function (y) { return y.id !== k.id; }), dentro = sceltiC.indexOf(x.id) > -1;
@@ -1219,10 +1219,10 @@
 
 
   /* ================= COSTI =================
-     Spese dell'impresa con documenti allegati (fatture, cassa edile, F24…).
+     Costi dell'impresa con documenti allegati (fatture, cassa edile, F24…).
      Un costo può essere legato a un cantiere oppure no (costo generale). */
   var filtroCosti = 'tutti', cantiereCosti = '', meseCosti = oggi().slice(0, 7);
-  /* Le spese scritte nei rapportini (generatore, noli, materiale comprato in giornata…) sono costi del cantiere
+  /* I costi scritti nei rapportini (generatore, noli, materiale comprato in giornata…) sono costi del cantiere
      come quelli della sezione Costi: compaiono negli stessi elenchi (segnate "Dal rapportino", si modificano dal rapportino)
      e si possono riaddebitare nel consuntivo. Nei conti del gestionale erano già contate una volta sola. */
   var speseRapportini = function () {
@@ -1254,18 +1254,18 @@
     var gen = l.filter(function (c) { return !c.cantiere_id; }).reduce(function (s, c) { return s + c.importo; }, 0);
     var doc = l.reduce(function (s, c) { return s + c.allegati.length; }, 0), senzaDoc = l.filter(function (c) { return !c.allegati.length && !c.rapportino_id; }).length;
     var daRap = l.filter(function (c) { return c.rapportino_id; }).length;
-    var h = testa('Spese dell\'impresa', 'Costi.', '<button class="btn btn--flare" type="button" data-act="nuovo-costo">+ Nuovo</button>');
+    var h = testa('Costi dell\'impresa', 'Costi.', '<button class="btn btn--flare" type="button" data-act="nuovo-costo">+ Nuovo</button>');
     h += '<div class="g-seg" role="group" aria-label="Tipo di costo">' + [['tutti', 'Tutti'], ['generali', 'Generali'], ['cantiere', 'Sui cantieri']].map(function (x) {
       return '<button type="button" data-fk="' + x[0] + '" aria-pressed="' + (x[0] === filtroCosti) + '">' + x[1] + '</button>'; }).join('') + '</div>';
     h += '<div class="g-filtri"><label class="field"><span>Mese</span><select id="costi-mese">' + opzioni([['tutti', 'Tutti i mesi']].concat(mesiCosti().map(function (k) { return [k, nomeMese(k)]; })), meseCosti) + '</select></label>' +
       '<label class="field"><span>Cantiere</span><select id="costi-cant">' + opzioni(G.cantieri.map(function (c) { return [c.id, c.nome]; }), cantiereCosti, 'Tutti') + '</select></label></div>';
     h += '<div class="g-kpis">' +
-      kpi(eur(tot), 'Totale', 'Somma dei costi mostrati qui sotto (IVA inclusa), comprese le spese scritte nei rapportini.', esc(l.length + (l.length === 1 ? ' costo' : ' costi') + (daRap ? ' · ' + daRap + ' dai rapportini' : ''))) +
+      kpi(eur(tot), 'Totale', 'Somma dei costi mostrati qui sotto (IVA inclusa), compresi i costi scritti nei rapportini.', esc(l.length + (l.length === 1 ? ' costo' : ' costi') + (daRap ? ' · ' + daRap + ' dai rapportini' : ''))) +
       kpi(eur(gen), 'Costi generali', 'Costi non legati a un cantiere: cassa edile, contributi, assicurazioni, utenze, commercialista…') +
       kpi(eur(tot - gen), 'Sui cantieri', 'Costi attribuiti a un cantiere: entrano nei suoi costi e nel suo margine.') +
       kpi(String(doc), 'Documenti allegati', 'Fatture, ricevute e moduli caricati con i costi.', senzaDoc ? esc(senzaDoc + ' costi senza documento') : '', senzaDoc ? 'warn' : 'ok') + '</div>';
     h += l.length ? '<ul class="g-list g-costi">' + l.map(rigaCosto).join('') + '</ul>'
-      : vuoto('Nessun costo qui', 'Registra le spese dell\'impresa: anche quelle senza cantiere, come cassa edile o assicurazioni. Puoi allegare la fattura o il documento.', '<button class="btn btn--flare" type="button" data-act="nuovo-costo">+ Nuovo costo</button>');
+      : vuoto('Nessun costo qui', 'Registra i costi dell\'impresa: anche quelli senza cantiere, come cassa edile o assicurazioni. Puoi allegare la fattura o il documento.', '<button class="btn btn--flare" type="button" data-act="nuovo-costo">+ Nuovo costo</button>');
     main.innerHTML = h;
   }
   function rigaCosto(c) {
@@ -1716,7 +1716,7 @@
     G.rapportini.forEach(function (r) {
       if (!r.spese.some(function (s) { return s.iva == null && mirisa(s.descrizione); })) return;
       var rc = JSON.parse(JSON.stringify(r)); rc.spese.forEach(function (s) { if (s.iva == null && mirisa(s.descrizione)) s.iva = 22; });
-      rec.push(rc); cambi.push('spesa Mirisa 22%');
+      rec.push(rc); cambi.push('costo Mirisa 22%');
     });
     if (!rec.length) return null;
     return salva(rec).then(function () { toast('IVA impostata: ' + Array.from(new Set(cambi)).join(', ')); });

@@ -11,7 +11,7 @@ import { gsap } from "gsap";
 import "./glassy-dashboard.css";
 
 /* Dashboard "glassy" dell'area riservata, rimodellata sui dati del gestionale:
-   rapportini, costi (manodopera + spese), consuntivi, cantieri e operai.
+   rapportini, costi (manodopera e altri costi), consuntivi, cantieri e operai.
    I dati arrivano già calcolati da gestionale.js tramite la prop `dati(periodo)`. */
 
 export type Periodo = "mese" | "scorso" | "30" | "anno" | "tutto";
@@ -250,7 +250,7 @@ function UltimiRapportini({ d, vai }: { d: DatiDashboard; vai: (h: string) => vo
       </select></label>
     </div>}>
     <div className="gd-table-scroll">
-      <table><thead><tr><th scope="col">Cantiere</th><th scope="col">Data</th><th scope="col">Ore</th><th scope="col">Spese</th><th scope="col">Lavori</th></tr></thead>
+      <table><thead><tr><th scope="col">Cantiere</th><th scope="col">Data</th><th scope="col">Ore</th><th scope="col">Costi</th><th scope="col">Lavori</th></tr></thead>
         <tbody>{show.map(r => <tr key={r.id} onClick={() => vai("#rapportino/" + r.id)}>
           <td>{r.cantiere}</td><td>{dataBreve(r.data)}</td><td>{numero.format(r.ore)} h</td><td>{r.spese ? euro(r.spese) : "—"}</td>
           <td>{r.lavori ? <Badge text={`${r.lavori} ${r.lavori === 1 ? "lavoro" : "lavori"}`} state="teal" /> : <Badge text="Nessuno" state="ink" />}</td>
@@ -274,20 +274,20 @@ function Panoramica({ d, vai, open, soldi }: { d: DatiDashboard; vai: (h: string
       </div>
       <div className="gd-streams" aria-label="Composizione">
         <div><span>Manodopera</span><strong>{euro(k.manodopera)}</strong></div>
-        <div><span>Spese</span><strong>{euro(k.spese)}</strong></div>
+        <div><span>Costi</span><strong>{euro(k.spese)}</strong></div>
         <div><span>Consuntivato</span><strong>{euro(k.consuntivato)}</strong></div>
         <div className="is-acc"><span>Acconti</span><strong>{euro(k.acconti)}</strong></div>
       </div>
     </Panel>
     <div className="gd-summary">
       <Metric title="Ore lavorate" icon={<Clock3 />} value={k.ore} format="ore" tone="teal" detail={`${k.giorni} giorni con rapportino`} />
-      <Metric title="Costo totale" icon={<Wallet />} value={k.costo} format="euro" detail="Manodopera + spese del periodo" />
+      <Metric title="Costo totale" icon={<Wallet />} value={k.costo} format="euro" detail="Manodopera + costi del periodo" />
       <Metric title="Da consuntivare" icon={<ListChecks />} value={k.daConsuntivare} detail="Lavori non ancora in un consuntivo" tone={k.daConsuntivare ? "flare" : undefined} onClick={() => vai("#lavori")} />
       <Metric title="Senza rapportino" icon={<CalendarX2 />} value={k.mancanti.length} detail="Giorni feriali delle ultime 2 settimane" badge={k.mancanti.length ? { text: "da controllare", attention: true } : undefined} />
     </div>
-    <Panel title="Costi per giorno" subtitle="Manodopera e spese registrate nei rapportini" className="gd-command-chart">
+    <Panel title="Costi per giorno" subtitle="Manodopera e costi registrati nei rapportini" className="gd-command-chart">
       <StackChart items={d.serie.labels.map((l, i) => ({ label: l, lower: d.serie.manodopera[i], upper: d.serie.spese[i] })).slice(-14)}
-        labels={["Manodopera", "Spese"]} tones={["ink", "coral"]} format={euro} title="Costi per giorno" />
+        labels={["Manodopera", "Costi"]} tones={["ink", "coral"]} format={euro} title="Costi per giorno" />
     </Panel>
     <div className="gd-command-side">
       <Panel title="Copertura dei costi" subtitle="Quanta parte dei costi è coperta da consuntivato e acconti" className="gd-capacity">
@@ -298,7 +298,7 @@ function Panoramica({ d, vai, open, soldi }: { d: DatiDashboard; vai: (h: string
       </Panel>
       <Panel title="Oggi" subtitle={new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })} className="gd-approvals">
         <div className="gd-approval-content" data-warn={!k.oggiFatto}><span className="gd-list-icon"><ClipboardList aria-hidden="true" /></span>
-          <div><strong>{k.oggiFatto ? "Rapportino inserito" : "Rapportino da inserire"}</strong><small>{k.oggiFatto ? "Puoi aggiungerne un altro" : "Ore, lavori e spese della giornata"}</small></div>
+          <div><strong>{k.oggiFatto ? "Rapportino inserito" : "Rapportino da inserire"}</strong><small>{k.oggiFatto ? "Puoi aggiungerne un altro" : "Ore, lavori e costi della giornata"}</small></div>
           <button type="button" className="gd-icon-button" aria-label="Apri il rapportino di oggi" onClick={() => vai("#rapportino")}><ArrowUpRight aria-hidden="true" /></button></div>
       </Panel>
     </div>
@@ -336,11 +336,11 @@ function SezioneIva({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) 
   return <Panel title="IVA del periodo" subtitle="Non è un costo né un guadagno: a debito sulle vendite, a credito sugli acquisti" className="gd-soldi-panel gd-iva-panel">
     <div className="gd-soldi-nums">
       <div className="is-deb"><span>IVA a debito · vendite</span><strong>{euroC(x.debito)}</strong><small>conti {euroC(x.debitoConti)}{x.debitoAcconti ? ` · acconti non consuntivati ${euroC(x.debitoAcconti)}` : ""}</small></div>
-      <div className="is-cred"><span>IVA a credito · acquisti</span><strong>{euroC(x.credito)}</strong><small>costi {euroC(x.creditoCosti)} · spese dei rapportini {euroC(x.creditoSpese)}</small></div>
+      <div className="is-cred"><span>IVA a credito · acquisti</span><strong>{euroC(x.credito)}</strong><small>sezione Costi {euroC(x.creditoCosti)} · rapportini {euroC(x.creditoSpese)}</small></div>
       <div data-warn={versare && x.saldo > 0}><span>{versare ? "Saldo da versare" : "Saldo a credito"}</span><strong>{euroC(Math.abs(x.saldo))}</strong><small>{versare ? "IVA a debito − IVA a credito" : "puoi compensarlo o chiederlo a rimborso"}</small></div>
     </div>
     {x.senzaAliquota > 0 && <p className="gd-eng-nota" role="button" tabIndex={0} onClick={() => vai("#costi")} style={{ cursor: "pointer" }}>
-      ⚠ {x.senzaAliquota} {x.senzaAliquota === 1 ? "costo o spesa del periodo è" : "costi o spese del periodo sono"} senza aliquota: la loro IVA a credito non è contata. Indicala nei Costi e nei rapportini.</p>}
+      ⚠ {x.senzaAliquota} {x.senzaAliquota === 1 ? "costo del periodo è" : "costi del periodo sono"} senza aliquota: la loro IVA a credito non è contata. Indicala nei Costi e nei rapportini.</p>}
   </Panel>;
 }
 
@@ -351,7 +351,7 @@ function Andamento({ d, scarica }: { d: DatiDashboard; scarica: () => void }) {
   return <div className="gd-analytics">
     <div className="gd-metric-grid">
       <Metric title="Entrate" icon={<CircleDollarSign />} value={entrate} format="euroK" tone="teal" detail={`Consuntivato ${euro(k.consuntivato)} + acconti non ancora consuntivati ${euro(k.acconti)}`} />
-      <Metric title="Costi" icon={<Wallet />} value={k.costo} format="euroK" detail="Manodopera + spese dei rapportini" />
+      <Metric title="Costi" icon={<Wallet />} value={k.costo} format="euroK" detail="Manodopera + costi dei rapportini" />
       <Metric title="Margine" icon={<Scale />} value={margine} format="segno" detail="Consuntivato + acconti meno costi" badge={{ text: margine >= 0 ? "positivo" : "negativo", attention: margine < 0 }} />
       <Metric title="Copertura" icon={<TrendingUp />} value={k.costo ? entrate / k.costo * 100 : 0} format="percento" detail="Entrate ÷ costi: sopra il 100% si guadagna" />
     </div>
@@ -360,7 +360,7 @@ function Andamento({ d, scarica }: { d: DatiDashboard; scarica: () => void }) {
         action={<Legend entries={[{ label: "Consuntivato + acconti", tone: "coral" }, { label: "Costi", tone: "ink" }]} />}>
         <TrendChart labels={d.serie.labels} consuntivato={cumC} costi={cumK} />
       </Panel>
-      <Panel title="Composizione dei costi" subtitle="Manodopera e categorie di spesa">
+      <Panel title="Composizione dei costi" subtitle="Manodopera e categorie di costo">
         <Donut items={[{ label: "Manodopera", value: k.manodopera }, ...d.perCategoria]} format="euro" totale="costo totale" />
       </Panel>
     </div>
@@ -421,7 +421,7 @@ function Rendimento({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) 
     <div className="gd-eng-grid">
       <Kpi titolo="Indice di rendimento" valore={r.cpi == null ? "—" : `${dec(r.cpi)} €`} tono={cpiT}
         frase={r.cpi == null ? "Servono lavori con prezzo e costi nel periodo." : r.cpi >= 1 ? `Ogni euro speso in cantiere ha prodotto ${dec(r.cpi)} € di lavoro.` : `Ogni euro speso ha prodotto solo ${dec(r.cpi)} €: si lavora in perdita.`}
-        formula="Valore prodotto ÷ costi diretti (manodopera + spese di cantiere). Obiettivo ≥ 1,25"
+        formula="Valore prodotto ÷ costi diretti (manodopera + costi di cantiere). Obiettivo ≥ 1,25"
         var={<Variazione ora={r.cpi} prima={p?.cpi} />} />
       <Kpi titolo="Margine di contribuzione" valore={pc(r.contribuzione)} tono={contrT}
         frase={r.contribuzione == null ? "Nessun valore prodotto nel periodo." : `Su 100 € di lavoro fatto ne restano ${Math.round(r.contribuzione * 100)} per coprire i costi generali e guadagnare.`}
@@ -437,7 +437,7 @@ function Rendimento({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) 
         formula="Valore prodotto ÷ ore lavorate, confrontato con il costo medio di un'ora. Obiettivo ≥ 1,6 volte"
         var={<Variazione ora={r.resaOraria} prima={p?.resaOraria} />} />
       <Kpi titolo="Incidenza manodopera" valore={pc(r.incManodopera)} tono={manT}
-        frase={r.incManodopera == null ? "Nessun valore prodotto nel periodo." : `${pc(r.incManodopera)} del valore prodotto se ne va in manodopera${r.incSpese != null ? `, ${pc(r.incSpese)} in materiali e spese` : ""}.`}
+        frase={r.incManodopera == null ? "Nessun valore prodotto nel periodo." : `${pc(r.incManodopera)} del valore prodotto se ne va in manodopera${r.incSpese != null ? `, ${pc(r.incSpese)} in altri costi` : ""}.`}
         formula="Costo manodopera ÷ valore prodotto. Obiettivo ≤ 40%"
         var={<Variazione ora={r.incManodopera} prima={p?.incManodopera} punti meglioAlto={false} />} />
       <Kpi titolo="Produttività posa" valore={r.mqGu == null ? "—" : `${dec(r.mqGu, 1)} m²`} tono={r.mqGu == null ? "na" : "ok"}
@@ -487,8 +487,8 @@ function Indicatori({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) 
   return <div className="gd-analytics">
     <Rendimento d={d} vai={vai} />
     <div className="gd-analytics-grid">
-      <Panel title="Costi per cantiere" subtitle="Manodopera e spese del periodo · tocca due volte per aprire il cantiere">
-        <StackChart title="Costi per cantiere" labels={["Manodopera", "Spese"]} tones={["ink", "coral"]} format={euro}
+      <Panel title="Costi per cantiere" subtitle="Manodopera e costi del periodo · tocca due volte per aprire il cantiere">
+        <StackChart title="Costi per cantiere" labels={["Manodopera", "Costi"]} tones={["ink", "coral"]} format={euro}
           items={d.perCantiere.slice(0, 8).map(c => ({ label: c.label, lower: c.manodopera, upper: c.spese, onClick: () => vai("#cantiere/" + c.id) }))} />
       </Panel>
       <Panel title="Ore per operaio" subtitle="Come si dividono le ore del periodo"><Donut items={d.perOperaio} format="ore" totale="ore totali" /></Panel>
@@ -499,7 +499,7 @@ function Indicatori({ d, vai }: { d: DatiDashboard; vai: (h: string) => void }) 
           <span>{p.label}<small>{p.giornate} {p.giornate === 1 ? "giornata" : "giornate"}</small></span><strong>{numero.format(p.quantita)} {p.unita}</strong></div>)}</div>
           : <p className="gd-empty">Nessun lavoro nel periodo.</p>}
       </Panel>
-      <Panel title="Spese per categoria" subtitle="Materiale, trasporti, noli e il resto"><Donut items={d.perCategoria} format="euro" totale="spese" /></Panel>
+      <Panel title="Costi per categoria" subtitle="Materiale, trasporti, noli e il resto"><Donut items={d.perCategoria} format="euro" totale="costi" /></Panel>
     </div>
   </div>;
 }
@@ -612,7 +612,7 @@ function Cerca({ d, select, vai, close }: { d: DatiDashboard; select: (v: View) 
   const [q, setQ] = useState("");
   const voci = [
     ...views.map(v => ({ key: v.id, titolo: v.label, testo: v.description, icon: <v.icon aria-hidden="true" />, go: () => select(v.id) })),
-    { key: "rap", titolo: "Nuovo rapportino", testo: "Ore, lavori e spese di oggi", icon: <Plus aria-hidden="true" />, go: () => vai("#rapportino") },
+    { key: "rap", titolo: "Nuovo rapportino", testo: "Ore, lavori e costi di oggi", icon: <Plus aria-hidden="true" />, go: () => vai("#rapportino") },
     { key: "lav", titolo: "Lavori da consuntivare", testo: "Cumula le quantità nei consuntivi", icon: <ListChecks aria-hidden="true" />, go: () => vai("#lavori") },
     { key: "op", titolo: "Operai", testo: "Squadra e costi orari", icon: <Users aria-hidden="true" />, go: () => vai("#operai") },
     ...d.cantieri.map(c => ({ key: c.id, titolo: c.nome, testo: `Cantiere ${c.stato}${c.cliente ? " · " + c.cliente : ""}`, icon: <HardHat aria-hidden="true" />, go: () => vai("#cantiere/" + c.id) })),
@@ -679,13 +679,13 @@ function GlassyDashboard({ dati, vai, vista, salvaBilancio, eliminaBilancio, nuo
 
   const current = views.find(v => v.id === view)!;
   const avvisi = [
-    ...(d.kpi.oggiFatto ? [] : [{ t: "Rapportino di oggi da inserire", s: "Ore, lavori e spese della giornata", h: "#rapportino" }]),
+    ...(d.kpi.oggiFatto ? [] : [{ t: "Rapportino di oggi da inserire", s: "Ore, lavori e costi della giornata", h: "#rapportino" }]),
     ...(d.kpi.mancanti.length ? [{ t: `${d.kpi.mancanti.length} giorni senza rapportino`, s: d.kpi.mancanti.slice(0, 5).map(dataBreve).join(", "), h: "#rapportino" }] : []),
     ...(d.kpi.daConsuntivare ? [{ t: `${d.kpi.daConsuntivare} lavori da consuntivare`, s: "Cumulali e inseriscili in un consuntivo", h: "#lavori" }] : []),
     ...(d.kpi.oreSenzaCosto ? [{ t: "Operai senza costo orario", s: `${numero.format(d.kpi.oreSenzaCosto)} h non entrano nei costi`, h: "#operai" }] : []),
   ];
   const scarica = () => salvaCsv(`costi-consuntivato-${periodo}.csv`, [
-    ["Giorno", "Manodopera (€)", "Spese (€)", "Consuntivato (€)", "Acconti (€)"],
+    ["Giorno", "Manodopera (€)", "Costi (€)", "Consuntivato (€)", "Acconti (€)"],
     ...d.serie.labels.map((l, i) => [l, Math.round(d.serie.manodopera[i] * 100) / 100, Math.round(d.serie.spese[i] * 100) / 100, Math.round(d.serie.consuntivato[i] * 100) / 100, Math.round((d.serie.acconti[i] || 0) * 100) / 100]),
   ]);
 
